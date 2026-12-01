@@ -2,7 +2,7 @@
 	DHMM - Discrete Hidden Markov Model library
 	Copyright (C) 2006-2009:
 			Daniel Roggen, droggen@gmail.com
-			Institute für Elektronik, ETH Zürich, Switzerland
+			Institute fÃ¼r Elektronik, ETH ZÃ¼rich, Switzerland
 							
 	
 	All rights reserved.
@@ -34,6 +34,7 @@ typedef vector<int> vectori;
 struct State
 {
    State(unsigned numstates,unsigned numsymbols);
+   virtual ~State() = default;
 //   State(const State&);
 
    unsigned NumStates;
@@ -87,6 +88,7 @@ class Tensor
 
    public:
    	Tensor(unsigned x,unsigned y,unsigned z);
+   	virtual ~Tensor() = default;
 	   virtual double get(unsigned x,unsigned y,unsigned z);
    	virtual void set(unsigned x,unsigned y,unsigned z,double v);
    	virtual void resize(unsigned x,unsigned y,unsigned z);
@@ -148,8 +150,8 @@ class DHMM
       virtual unsigned GetNumStates() { return NumStates;};
       virtual unsigned GetNumSymbols() { return NumSymbols;};
       
-      virtual void Save(char *file);
-      virtual void Load(char *file);
+      virtual void Save(const char *file);
+      virtual void Load(const char *file);
 
 
       // The basic stuff

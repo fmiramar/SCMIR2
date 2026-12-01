@@ -2,7 +2,7 @@
 	DHMM - Discrete Hidden Markov Model library
 	Copyright (C) 2006-2009:
 			Daniel Roggen, droggen@gmail.com
-			Institute für Elektronik, ETH Zürich, Switzerland
+			Institute fÃ¼r Elektronik, ETH ZÃ¼rich, Switzerland
 							
 	
 	All rights reserved.
@@ -29,7 +29,6 @@ THIS SOFTWARE IS PROVIDED BY COPYRIGHT HOLDERS ``AS IS'' AND ANY EXPRESS OR IMPL
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-#pragma hdrstop; 
 
 #include "dhmm.h"
 
@@ -101,23 +100,19 @@ State::State(unsigned numstates,unsigned numsymbols)
 }*/
 void State::Print()
 {
-   printf("State(%p) ID %d\n",this,ID);
-   printf("ObservationProbability(%d): ",ObservationProbability.size());
+   printf("State(%p) ID %u\n",(void*)this,ID);
+   printf("ObservationProbability(%d): ",(int)ObservationProbability.size());
    for(unsigned i=0;i<ObservationProbability.size();i++)
       printf("%.05lf ",ObservationProbability[i]);
    printf("\n");
-   printf("TransitionProbability(%d):  ",TransitionProbability.size());
+   printf("TransitionProbability(%d):  ",(int)TransitionProbability.size());
    for(unsigned i=0;i<TransitionProbability.size();i++)
       printf("%.05lf ",TransitionProbability[i]);
    printf("\n");
-   printf("TransitionExist(%d):        ",TransitionExist.size());
+   printf("TransitionExist(%d):        ",(int)TransitionExist.size());
    for(unsigned i=0;i<TransitionExist.size();i++)
       printf("%d       ",(int)TransitionExist[i]);
    printf("\n");
-   /*printf("TransitionState(%d): ",TransitionState.size());
-   for(unsigned i=0;i<TransitionState.size();i++)
-      printf("%d ",TransitionState[i]);
-   printf("\n");*/
 }
 
 void State::SetTransitionProbability(unsigned to,double p)
@@ -143,7 +138,7 @@ void State::Clear()
 
 void State::Initialise() {
     
-    int i; 
+    unsigned i; 
     
     double recip1 = 1.0/NumStates; 
     double recip2 = 1.0/NumSymbols;
@@ -226,7 +221,7 @@ void DHMM::test()
 {
    for(unsigned i=0;i<NumStates;i++)
    {
-      printf("State %d. %p. %d\n",i,&(States[i]),States[i].ObservationProbability.size());
+      printf("State %u. %p. %d\n",i,(void*)&(States[i]),(int)States[i].ObservationProbability.size());
    }
 }
 
@@ -327,7 +322,6 @@ unsigned DHMM::GenerateFirstState()
 Observation DHMM::GenerateSequence(int length,Observation &states)
 {
    Observation obs;
-   Symbol s;
 
    states.clear();
    
@@ -546,7 +540,7 @@ double DHMM::Backward(unsigned T,unsigned I,Observation obs)
       beta[i] = 1.0;						
 
    // 2) Induction: find probabilities for time T from time T+1
-   for(int t=T-1;t>=t;t--)                 // Iterate all the observations (i.e. time steps)
+   for(int t=(int)T-1;t>=0;t--)                 // Iterate all the observations (i.e. time steps)
    {
       for(unsigned i=0;i<NumStates;i++)      // Iterate the states at T+1
       {
@@ -655,7 +649,6 @@ double DHMM::GetObservationSequenceProbabilityL(Observation obs)
 {
    vector<double> alpha,alpha2;      // alpha: forward variable.
    double tp;
-   double scale;
    double logscale;
    
 
@@ -664,7 +657,6 @@ double DHMM::GetObservationSequenceProbabilityL(Observation obs)
    alpha.resize(NumStates,0.0);
    alpha2.resize(NumStates,0.0);
    
-   scale = 1.0;
    logscale=0.0;
 
    // 1) Initialization
@@ -706,15 +698,10 @@ double DHMM::GetObservationSequenceProbabilityL(Observation obs)
    // Normalize one final time, FORCING!
    //printf("scale: %lf\n",scale);
    double tt=Normalize(alpha,true);
-   scale*=tt;
    logscale-=log(tt);
 
-	//return -log(scale);
 	return logscale;
-   //return tp;
-
-
-};
+}
 
 /*
    Viterbi
@@ -1164,26 +1151,14 @@ double DHMM::BaumWelch(vector<Observation> obsvect,unsigned max_iter)
 	   // Reestimate observation probability
 	   for(unsigned j=0;j<NumStates;j++)
 	   {
-	      double den;
-	
-	      den=0.0;
-	      for(unsigned t=0;t<obs.size();t++)			// We iterate till t because the gammamatrix luckily has been computed with a Dan's hack.
-	         den += gammamatrix[t][j];
-	
-			// 
-			//printf("den(%d): %lf\n",j,den);
-	         
 	      for(unsigned k=0;k<NumSymbols;k++)
 	      {
-	         double num;
-	         num=0.0;
-	         //for(unsigned t=0;t<obs.size()-1;t++)
+	         double num=0.0;
 	         for(unsigned t=0;t<obs.size();t++)
 	         {
 	            if(obs[t] == k)
 	               num+=gammamatrix[t][j];
 	         }
-	         //e_b[j][k] = num/den;
 	         e_b[j][k] += num;
 	      }
 	   }
@@ -1191,31 +1166,23 @@ double DHMM::BaumWelch(vector<Observation> obsvect,unsigned max_iter)
 	}		// For all observations
 	
    // Normalization 
-   // Expected frequency in the starting state
-   Normalize(e_pi,true);		// Force normalization
-   // e_a
-   Normalize(e_a);		// e_a[i][j] -> sum on j should be 1 (we always undergo a state transition)
-   // e_b
-   Normalize(e_b);		// e_b[j][k] -> sum on k should be 1 (we always emit a symbol)
-   
-	
-	
-	// Copy the reestimated values
-   // Actually this can be optimized because the trans, obs and pi can be modified in place since all is needed is in gamma and xi.
+   Normalize(e_pi,true);
+   Normalize(e_a);
+   Normalize(e_b);
    
    // Pi
    for(unsigned i=0;i<NumStates;i++)
-   	StartingStateProbabilities[i] = e_pi[i];
+      StartingStateProbabilities[i] = e_pi[i];
    	
    // aij
    for(unsigned i=0;i<NumStates;i++)
       for(unsigned j=0;j<NumStates;j++)
-      	operator[](i).TransitionProbability[j] = e_a[i][j];
+         operator[](i).TransitionProbability[j] = e_a[i][j];
 
-	// bj(k)
-	for(unsigned i=0;i<NumStates;i++)
+   // bj(k)
+   for(unsigned i=0;i<NumStates;i++)
       for(unsigned k=0;k<NumSymbols;k++)
-      	operator[](i).ObservationProbability[k] = e_b[i][k];
+         operator[](i).ObservationProbability[k] = e_b[i][k];
       	
 	// Done!
  
@@ -1328,19 +1295,19 @@ void DHMM::Print()
    	operator[](i).Print();
 }
 
-void DHMM::Save(char *file)
+void DHMM::Save(const char *file)
 {
-	FILE *f = fopen(file,"wt");
+	FILE *f = fopen(file,"w");
+	if(!f) return;
 	
-	fprintf(f,"%d %d\n",NumStates,NumSymbols);
+	fprintf(f,"%u %u\n",NumStates,NumSymbols);
 	for(unsigned i=0;i<StartingStateProbabilities.size();i++)
    	fprintf(f,"%.15lf ",StartingStateProbabilities[i]);
    fprintf(f,"\n");
    for(unsigned s=0;s<NumStates;s++)
    {
-   	//operator[](i).Print();
    	// states at this level
-   	fprintf(f,"%d\n",operator[](s).ID);
+   	fprintf(f,"%u\n",operator[](s).ID);
    	for(unsigned i=0;i<operator[](s).ObservationProbability.size();i++)
       	fprintf(f,"%.15lf ",operator[](s).ObservationProbability[i]);
    	fprintf(f,"\n");
@@ -1353,42 +1320,40 @@ void DHMM::Save(char *file)
 	}	
 	fclose(f);
 }
-void DHMM::Load(char *file)
+void DHMM::Load(const char *file)
 {
 	double t;
 	int ti;
-	FILE *f = fopen(file,"rt");
+	FILE *f = fopen(file,"r");
+	if(!f) return;
 	
-	fscanf(f,"%d %d\n",&NumStates,&NumSymbols);
+	if(fscanf(f,"%u %u\n",&NumStates,&NumSymbols) != 2) { fclose(f); return; }
 	
 	Resize(NumStates,NumSymbols);
 	
-	//fclose(f);
-	//return;
-	
 	for(unsigned i=0;i<StartingStateProbabilities.size();i++)
 	{
-   	fscanf(f,"%lf ",&t);
-   	StartingStateProbabilities[i]=t;
+   	if(fscanf(f,"%lf ",&t) == 1)
+   		StartingStateProbabilities[i]=t;
 	}
    for(unsigned s=0;s<NumStates;s++)
    {
    	// states at this level
-   	fscanf(f,"%d\n",&operator[](s).ID);
+   	if(fscanf(f,"%u\n",&operator[](s).ID) != 1) break;
    	for(unsigned i=0;i<operator[](s).ObservationProbability.size();i++)
    	{
-      	fscanf(f,"%lf ",&t);
-      	operator[](s).ObservationProbability[i]=t;
+      	if(fscanf(f,"%lf ",&t) == 1)
+      		operator[](s).ObservationProbability[i]=t;
    	}
 	   for(unsigned i=0;i<operator[](s).TransitionProbability.size();i++)
    	{
-      	fscanf(f,"%lf ",&t);
-      	operator[](s).TransitionProbability[i]=t;
+      	if(fscanf(f,"%lf ",&t) == 1)
+      		operator[](s).TransitionProbability[i]=t;
    	}
    	for(unsigned i=0;i<operator[](s).TransitionExist.size();i++)
       {
-      	fscanf(f,"%d ",&ti);
-      	operator[](s).TransitionExist[i]=ti;
+      	if(fscanf(f,"%d ",&ti) == 1)
+      		operator[](s).TransitionExist[i]=(ti != 0);
    	}
 	}	
 	fclose(f);

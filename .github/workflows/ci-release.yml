@@ -1,0 +1,198 @@
+name: Build & Package Cross-Platform Executables
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-executables:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-universal
+            os: macos-latest
+            platform_dir: macos
+            cmake_args: "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+          - name: linux-x86_64
+            os: ubuntu-latest
+            platform_dir: linux-x86_64
+            cmake_args: ""
+          - name: linux-aarch64
+            os: ubuntu-24.04-arm
+            platform_dir: linux-aarch64
+            cmake_args: ""
+          - name: windows-x64
+            os: windows-latest
+            platform_dir: windows-x64
+            cmake_args: "-A x64"
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        shell: bash
+        run: |
+          cmake -S Source -B Source/build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSCMIR_PLATFORM_DIR="${{ matrix.platform_dir }}" \
+            ${{ matrix.cmake_args }}
+
+      - name: Build & Install C++17 Executables
+        shell: bash
+        run: |
+          cmake --build Source/build --config Release --parallel
+          cmake --install Source/build --config Release
+
+      - name: Ad-hoc sign Universal binaries (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          codesign -s - --force scmirexec/macos/*
+          file scmirexec/macos/*
+
+      - name: Strip symbols (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          strip scmirexec/${{ matrix.platform_dir }}/*
+          file scmirexec/${{ matrix.platform_dir }}/*
+
+      - name: Smoke-test compiled executables
+        shell: bash
+        run: |
+          python3 - << 'PY'
+          import os, struct, subprocess, tempfile
+
+          pdir = os.path.join("scmirexec", "${{ matrix.platform_dir }}")
+          ext = ".exe" if os.name == "nt" else ""
+          bins = ["noveltycurve", "similaritymatrix", "gmm", "hmm", "NeuralNet"]
+          for b in bins:
+              path = os.path.join(pdir, b + ext)
+              assert os.path.isfile(path), f"Missing binary: {path}"
+
+          with tempfile.TemporaryDirectory() as tmp:
+              # 1. similaritymatrix + noveltycurve
+              sim_in = os.path.join(tmp, "sim_in.bin")
+              sim_out = os.path.join(tmp, "sim_out.bin")
+              with open(sim_in, "wb") as f:
+                  f.write(struct.pack("<iii", 8, 8, 2))
+                  f.write(struct.pack("<16f", *[float(i % 5) * 0.2 for i in range(16)]))
+              subprocess.check_call([os.path.join(pdir, "similaritymatrix" + ext), "2", "1", "0", "1", "1", sim_out, sim_in])
+              assert os.path.getsize(sim_out) == 8 * 8 * 4
+
+              nov_in = os.path.join(tmp, "nov_in.bin")
+              nov_out = os.path.join(tmp, "nov_out.bin")
+              with open(sim_out, "rb") as f:
+                  mat_bytes = f.read()
+              with open(nov_in, "wb") as f:
+                  f.write(struct.pack("<ii", 64, 8))
+                  f.write(mat_bytes)
+              subprocess.check_call([os.path.join(pdir, "noveltycurve" + ext), "4", nov_in, nov_out])
+              assert os.path.getsize(nov_out) == 8 * 4
+
+              # 2. gmm train + test
+              gmm_in = os.path.join(tmp, "gmm_in.txt")
+              gmm_model = os.path.join(tmp, "gmm.model")
+              gmm_test_in = os.path.join(tmp, "gmm_test.bin")
+              gmm_test_out = os.path.join(tmp, "gmm_out.bin")
+              with open(gmm_in, "w") as f:
+                  for i in range(40):
+                      base = 0.1 if i < 20 else 0.9
+                      f.write(f"{base + (i % 3)*0.02} {base + (i % 5)*0.01}\n")
+              subprocess.check_call([os.path.join(pdir, "gmm" + ext), "0", "2", gmm_in, gmm_model])
+              with open(gmm_test_in, "wb") as f:
+                  f.write(struct.pack("<2f", 0.91, 0.92))
+              subprocess.check_call([os.path.join(pdir, "gmm" + ext), "1", gmm_model, gmm_test_in, gmm_test_out])
+              assert os.path.getsize(gmm_test_out) == 4 + 2 * 4
+
+              # 3. hmm train + viterbi
+              hmm_in = os.path.join(tmp, "hmm_in.bin")
+              hmm_model = os.path.join(tmp, "hmm.model")
+              hmm_v_in = os.path.join(tmp, "hmm_v_in.bin")
+              hmm_v_out = os.path.join(tmp, "hmm_v_out.bin")
+              with open(hmm_in, "wb") as f:
+                  f.write(struct.pack("<i", 2))
+                  for seq in ([0, 0, 1, 1, 2, 2], [0, 1, 1, 2, 2, 0]):
+                      f.write(struct.pack("<i", len(seq)))
+                      f.write(struct.pack(f"<{len(seq)}I", *seq))
+              subprocess.check_call([os.path.join(pdir, "hmm" + ext), "0", "3", "3", hmm_in, hmm_model, "5"])
+              with open(hmm_v_in, "wb") as f:
+                  f.write(struct.pack("<i4I", 4, 0, 1, 2, 2))
+              subprocess.check_call([os.path.join(pdir, "hmm" + ext), "2", hmm_model, hmm_v_in, hmm_v_out])
+              assert os.path.getsize(hmm_v_out) == 4 + 4 * 4
+
+              # 4. NeuralNet file mode
+              nn_cmd = os.path.join(tmp, "nn_cmd.txt")
+              nn_out = os.path.join(tmp, "nn_out.txt")
+              with open(nn_cmd, "w") as f:
+                  f.write("set\n2\n2\n1\n0.1\n0.1\n-0.1\n0.1\n-0.1\n0.0\n0.0\n0.1\n-0.1\n0.0\n")
+                  f.write("train\n10\n0.001\n2\n0.0\n0.0\n0.0\n1.0\n1.0\n1.0\ndump\nquit\n")
+              subprocess.check_call([os.path.join(pdir, "NeuralNet" + ext), nn_cmd, nn_out])
+              assert os.path.getsize(nn_out) > 0
+          print("All 5 C++17 executables passed smoke tests!")
+          PY
+
+      - name: Upload platform binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scmirexec-${{ matrix.platform_dir }}
+          path: scmirexec/${{ matrix.platform_dir }}/
+
+  package:
+    needs: build-executables
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all platform binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: scmirexec-*
+          path: downloaded_execs
+
+      - name: Assemble universal multi-platform package
+        run: |
+          mkdir -p dist/SCMIR2
+          cp -r Classes HelpSource examples AdditionalExamples Source scripts tests COPYING CHANGELOG.md README.md SCMIR2.quark dist/SCMIR2/
+          mkdir -p dist/SCMIR2/scmirexec
+          for d in downloaded_execs/scmirexec-*; do
+            plat="${d#downloaded_execs/scmirexec-}"
+            mkdir -p "dist/SCMIR2/scmirexec/$plat"
+            cp -r "$d/"* "dist/SCMIR2/scmirexec/$plat/"
+            if [[ "$plat" != windows-* ]]; then
+              chmod +x "dist/SCMIR2/scmirexec/$plat/"*
+            fi
+          done
+          cd dist
+          zip -r SCMIR2-universal.zip SCMIR2
+          cd SCMIR2
+          zip -r ../scmirexec-all-platforms.zip scmirexec
+
+      - name: Upload universal package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SCMIR2-universal
+          path: |
+            dist/SCMIR2-universal.zip
+            dist/scmirexec-all-platforms.zip
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/SCMIR2-universal.zip
+            dist/scmirexec-all-platforms.zip

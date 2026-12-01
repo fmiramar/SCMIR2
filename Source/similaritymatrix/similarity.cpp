@@ -1,805 +1,390 @@
-//This code is part of an extension set for SuperCollider 3 (http://supercollider.sourceforge.net/). We follow the same license terms for SuperCollider 3, releasing under GNU GPL 3 
-//all code here by Nick Collins http://www.cogs.susx.ac.uk/users/nc81/index.html
+// This code is part of SCMIR2 for SuperCollider 3, released under GNU GPL v3.0 (see COPYING).
+// Original code by Nick Collins; updated for cross-platform C++17 & bug fixes in SCMIR2.
 
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <math.h>
+int similarityMatrix(int metric, int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output);
+int similarityMatrixSelf(int metric, int sizea, int numfeatures, const float* a, float* output);
 
-//metric can be Manhattan, Euclidean, cosine (Foote)
+int similarityMatrixManhattan(int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output);
+int similarityMatrixEuclidean(int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output);
+int similarityMatrixCosine(int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output);
 
-int similarityMatrix(int metric, int sizea, int sizeb,  int numfeatures, float * a, float * b, float * output);
-int similarityMatrixSelf(int metric, int sizea, int numfeatures, float * a, float * output); 
+int similarityMatrixSelfManhattan(int sizea, int numfeatures, const float* a, float* output);
+int similarityMatrixSelfEuclidean(int sizea, int numfeatures, const float* a, float* output);
+int similarityMatrixSelfCosine(int sizea, int numfeatures, const float* a, float* output);
 
-//further distance measures possible here including Mahalanobis and Chebyshev http://en.wikipedia.org/wiki/Euclidean_distance
-int similarityMatrixManhattan(int sizea, int sizeb, int numfeatures, float * a, float * b, float * output);
-int similarityMatrixEuclidean(int sizea, int sizeb,  int numfeatures, float * a, float * b, float * output);
-int similarityMatrixCosine(int sizea, int sizeb,  int numfeatures, float * a, float * b, float * output);
+void reduceFeatureVector(const float* source, float* target, int oldframes, int newframes, int numfeatures, int combine, int reductiontype);
+void reduceFeatureVectorMean(const float* source, float* target, int oldframes, int newframes, int numfeatures, int combine);
+void reduceFeatureVectorMax(const float* source, float* target, int oldframes, int newframes, int numfeatures, int combine);
 
-//symmetric matrix only in these cases 
-int similarityMatrixSelfManhattan(int sizea, int numfeatures, float * a, float * output);
-int similarityMatrixSelfEuclidean(int sizea,  int numfeatures, float * a, float * output);
-int similarityMatrixSelfCosine(int sizea, int numfeatures, float * a, float * output);
+void reduceSimilarityMatrix(const float* source, float* target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit, int reductiontype);
+void reduceSimilarityMatrixMean(const float* source, float* target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit);
+void reduceSimilarityMatrixMin(const float* source, float* target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit);
 
-
-
-
-void reduceFeatureVector(float * source, float * target, int oldframes, int newframes, int numfeatures, int combine, int reductiontype);
-void reduceFeatureVectorMean(float * source, float * target, int oldframes, int newframes, int numfeatures, int combine);
-void reduceFeatureVectorMax(float * source, float * target, int oldframes, int newframes, int numfeatures, int combine);
-
-void reduceSimilarityMatrix(float * source, float * target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit, int reductiontype); 
-void reduceSimilarityMatrixMean(float * source, float * target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit); 
-void reduceSimilarityMatrixMin(float * source, float * target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit); 
-
-
-
-
-void reduceSimilarityMatrix(float * source, float * target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit, int reductiontype) {
-	
-	switch(reductiontype) {
-		case 0:	
-			return reduceSimilarityMatrixMean(source, target, numcolumnsold, numcolumnsnew, numrowsold, numrowsnew, unit); 
-			break;
-		case 1:
-		default:
-			return reduceSimilarityMatrixMin(source, target, numcolumnsold, numcolumnsnew, numrowsold, numrowsnew, unit); 
-			break;
-			//return reduceFeatureVectorMax(source, target, oldframes, newframes, numfeatures, combine); 
-	}
-	
+void reduceSimilarityMatrix(const float* source, float* target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit, int reductiontype) {
+    switch (reductiontype) {
+        case 0:
+            reduceSimilarityMatrixMean(source, target, numcolumnsold, numcolumnsnew, numrowsold, numrowsnew, unit);
+            return;
+        case 1:
+        default:
+            reduceSimilarityMatrixMin(source, target, numcolumnsold, numcolumnsnew, numrowsold, numrowsnew, unit);
+            return;
+    }
 }
 
-
-void reduceFeatureVector(float * source, float * target, int oldframes, int newframes, int numfeatures, int combine, int reductiontype) {
-	
-	switch(reductiontype) {
-		case 0:	
-			return reduceFeatureVectorMean(source, target, oldframes, newframes, numfeatures, combine); 
-			
-		case1:
-		default:
-			return reduceFeatureVectorMax(source, target, oldframes, newframes, numfeatures, combine); 
-	}
-	
+void reduceFeatureVector(const float* source, float* target, int oldframes, int newframes, int numfeatures, int combine, int reductiontype) {
+    switch (reductiontype) {
+        case 0:
+            reduceFeatureVectorMean(source, target, oldframes, newframes, numfeatures, combine);
+            return;
+        case 1:
+        default:
+            reduceFeatureVectorMax(source, target, oldframes, newframes, numfeatures, combine);
+            return;
+    }
 }
 
-
-int similarityMatrix(int metric, int sizea, int sizeb,  int numfeatures, float * a, float * b, float * output) {
-	
-	switch(metric) {
-		case 0:	
-			return similarityMatrixCosine(sizea, sizeb,numfeatures,a,b,output); 
-			break;
-		case 1:	
-			return similarityMatrixManhattan(sizea, sizeb,numfeatures,a,b,output); 
-			break;
-		case 2:
-			return similarityMatrixEuclidean(sizea, sizeb,numfeatures,a,b,output); 
-			break;
-			
-		default:
-			//problem, nothing happening
-			//output = NULL;
-			return 1; 
-			//			return reducefeaturevectormax(source, target, oldframes, newframes, numfeatures, combine); 
-	}
-	
-	
+int similarityMatrix(int metric, int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output) {
+    switch (metric) {
+        case 0:
+            return similarityMatrixCosine(sizea, sizeb, numfeatures, a, b, output);
+        case 1:
+            return similarityMatrixManhattan(sizea, sizeb, numfeatures, a, b, output);
+        case 2:
+            return similarityMatrixEuclidean(sizea, sizeb, numfeatures, a, b, output);
+        default:
+            return 1;
+    }
 }
 
-
-
-int similarityMatrixSelf(int metric, int sizea, int numfeatures, float * a, float * output) {
-	
-	switch(metric) {
-		case 0:	
-			return similarityMatrixSelfCosine(sizea,numfeatures,a,output); 
-			break;
-		case 1:	
-			return similarityMatrixSelfManhattan(sizea,numfeatures,a,output); 
-			break;
-		case 2:
-			return similarityMatrixSelfEuclidean(sizea,numfeatures,a,output); 
-			break;
-			
-		default:
-			//problem, nothing happening
-			//output = NULL;
-			return 1; 
-			//			return reducefeaturevectormax(source, target, oldframes, newframes, numfeatures, combine); 
-	}
-	
-	
+int similarityMatrixSelf(int metric, int sizea, int numfeatures, const float* a, float* output) {
+    switch (metric) {
+        case 0:
+            return similarityMatrixSelfCosine(sizea, numfeatures, a, output);
+        case 1:
+            return similarityMatrixSelfManhattan(sizea, numfeatures, a, output);
+        case 2:
+            return similarityMatrixSelfEuclidean(sizea, numfeatures, a, output);
+        default:
+            return 1;
+    }
 }
 
+// Usage: similaritymatrix <metric> <unit> <prepost> <reductiontype> <self> <outputfilename> <inputfilename>
+int main(int argc, const char* argv[]) {
+    if (argc < 8) {
+        std::fprintf(stderr, "Usage: similaritymatrix <metric> <unit> <prepost> <reductiontype> <self> <outputfile> <inputfile>\n");
+        return 1;
+    }
 
+    std::printf("Calculating Similarity Matrix \n");
 
-//usage 
-//similaritymatrix metric unit preorpost reductiontype outputfilename inputfile1 [inputfile2]
+    const int metric = std::atoi(argv[1]);
+    const int unit = std::atoi(argv[2]);
+    const int prepost = std::atoi(argv[3]);
+    const int reductiontype = std::atoi(argv[4]);
+    const int self = std::atoi(argv[5]);
 
-int main (int argc, const char * argv[]) {
-    // insert code here...
-	
-	//char * inputfilename, * outputfilename;
-	float * fvs1, *fvs2; //if fvs2 NULL, 
-	int numcols, numrows, numfeatures, total1, total2, total1r, total2r; 
-	//int numframes2, numfeatures2; 
-	
-	printf("Calculating Similarity Matrix \n");
-	
-	int metric = atoi(argv[1]); 
-	
-	int unit = atoi(argv[2]); 
-	
-	int prepost = atoi(argv[3]); 
-	
-	int reductiontype = atoi(argv[4]); 
-	
-	int self = atoi(argv[5]); 
-	
-	
-	FILE * fpinput1; //,*fpinput2;
-	FILE * fpoutput;
-	
-	fpinput1 = fopen(argv[7], "rb");
-	
-	fread(&numcols, sizeof(int), 1, fpinput1); 
-	fread(&numrows, sizeof(int), 1, fpinput1);
-	fread(&numfeatures, sizeof(int), 1, fpinput1); //"dimensions"= size of feature vectors in data
-	
-	total1 = numcols * numfeatures; 
-	fvs1 = new float[total1]; 
-	
-	fread(fvs1, sizeof(float),total1, fpinput1); 
-	
-	if(self==0) {
-		
-		total2 = numrows * numfeatures; 
-		fvs2 = new float[total2]; 
-		
-		fread(fvs2, sizeof(float),total2, fpinput1); 
-		
-	} else {
-		
-		total2 = total1; 
-		fvs2 = fvs1; 
-		
-	}
-	
-	fclose(fpinput1); 
-	
-	
-	
-	int reduced1 = numcols/unit; //will round down to integer result
-	int reduced2 = numrows/unit; //will round down to integer result
-	
-	float * output; 
-	int status=0; 
-	
-	if (unit==1) {
-		
-		output = new float[numcols*numrows]; 
-		
-		if(self==1) 
-			status = similarityMatrixSelf(metric, numcols, numfeatures, fvs1, output);
-		else
-			status = similarityMatrix(metric, numcols, numrows, numfeatures, fvs1, fvs2, output);
-		
-	} else {
-		
-		//pre collapse
-		if(prepost==0) {
-			
-			//reduce feature vector(s) first
-			float * fvs1smaller, * fvs2smaller;
-			
-			total1r = reduced1 * numfeatures; 
-			
-			fvs1smaller = new float[total1r]; 
-			
-			reduceFeatureVector(fvs1, fvs1smaller, numcols, reduced1, numfeatures, unit, reductiontype); 
-			
-			if(self==0) {
-				
-				total2r = reduced2 * numfeatures; 
-				
-				fvs2smaller = new float[total2r]; 
-				
-				reduceFeatureVector(fvs2, fvs2smaller, numrows, reduced2, numfeatures, unit, reductiontype); 
-				
-			} else {
-				fvs2smaller = fvs1smaller; 
-			}
-			
-			//calculate similarity matrix
-			output = new float[reduced1*reduced2]; 
-			
-			if(self==1) 
-				status = similarityMatrixSelf(metric, reduced1, numfeatures, fvs1smaller, output);
-			else
-				status = similarityMatrix(metric, reduced1, reduced2, numfeatures, fvs1smaller, fvs2smaller, output);
-			
-			//clean up
-			delete [] fvs1smaller; 
-			if(self==0) {delete [] fvs2smaller; }
-			
-		} else {
-			//post	
-			
-			//calculate full matrix
-			
-			float * matrix = new float[numcols*numrows]; 
-			
-			if(self==1) 
-				status = similarityMatrixSelf(metric, numcols, numfeatures, fvs1, output);
-			else
-				status = similarityMatrix(metric, numcols, numrows, numfeatures, fvs1, fvs2, output);
-			
-			//now reduce
-			
-			//must take account of possibly rectangular matrices
-			
-			output = new float[reduced1*reduced2]; 
-			
-			reduceSimilarityMatrix(matrix, output, numcols, reduced1, numrows, reduced2, unit, reductiontype);
-			
-			
-			//clean up
-			delete [] matrix; 
-		}
-		
-	}
-	
-	//const char * checkstring = argv[6]; 
-	fpoutput = fopen(argv[6], "wb");
-	
-	//fwrite(&reduced1, sizeof(int), 1, fpoutput); 
-	//fwrite(&reduced2, sizeof(float), 1, fpoutput); 
-	
-	fwrite(output, sizeof(float), reduced1*reduced2, fpoutput); 
-	
-	fclose(fpoutput); 
-	
-	if(self==0) delete [] fvs2; 
-	delete [] fvs1; 
-	
-	delete [] output; 
-	
+    if (unit < 1) {
+        std::fprintf(stderr, "similaritymatrix: unit must be >= 1\n");
+        return 1;
+    }
+
+    FILE* fpinput1 = std::fopen(argv[7], "rb");
+    if (!fpinput1) {
+        std::fprintf(stderr, "similaritymatrix: failed to open input file: %s\n", argv[7]);
+        return 1;
+    }
+
+    int32_t numcols = 0, numrows = 0, numfeatures = 0;
+    if (std::fread(&numcols, sizeof(int32_t), 1, fpinput1) != 1 ||
+        std::fread(&numrows, sizeof(int32_t), 1, fpinput1) != 1 ||
+        std::fread(&numfeatures, sizeof(int32_t), 1, fpinput1) != 1 ||
+        numcols <= 0 || numrows <= 0 || numfeatures <= 0) {
+        std::fclose(fpinput1);
+        std::fprintf(stderr, "similaritymatrix: invalid input header\n");
+        return 1;
+    }
+
+    const size_t total1 = static_cast<size_t>(numcols) * static_cast<size_t>(numfeatures);
+    std::vector<float> fvs1(total1, 0.0f);
+    if (std::fread(fvs1.data(), sizeof(float), total1, fpinput1) != total1) {
+        std::fclose(fpinput1);
+        std::fprintf(stderr, "similaritymatrix: truncated sequence1\n");
+        return 1;
+    }
+
+    std::vector<float> fvs2;
+    if (self == 0) {
+        const size_t total2 = static_cast<size_t>(numrows) * static_cast<size_t>(numfeatures);
+        fvs2.resize(total2, 0.0f);
+        if (std::fread(fvs2.data(), sizeof(float), total2, fpinput1) != total2) {
+            std::fclose(fpinput1);
+            std::fprintf(stderr, "similaritymatrix: truncated sequence2\n");
+            return 1;
+        }
+    }
+    std::fclose(fpinput1);
+
+    const float* ptr2 = (self == 0) ? fvs2.data() : fvs1.data();
+
+    const int reduced1 = numcols / unit;
+    const int reduced2 = numrows / unit;
+
+    std::vector<float> output(static_cast<size_t>(reduced1) * static_cast<size_t>(reduced2), 0.0f);
+    int status = 0;
+
+    if (unit == 1) {
+        if (self == 1)
+            status = similarityMatrixSelf(metric, numcols, numfeatures, fvs1.data(), output.data());
+        else
+            status = similarityMatrix(metric, numcols, numrows, numfeatures, fvs1.data(), ptr2, output.data());
+    } else {
+        if (prepost == 0) {
+            std::vector<float> fvs1smaller(static_cast<size_t>(reduced1) * static_cast<size_t>(numfeatures), 0.0f);
+            reduceFeatureVector(fvs1.data(), fvs1smaller.data(), numcols, reduced1, numfeatures, unit, reductiontype);
+
+            if (self == 0) {
+                std::vector<float> fvs2smaller(static_cast<size_t>(reduced2) * static_cast<size_t>(numfeatures), 0.0f);
+                reduceFeatureVector(ptr2, fvs2smaller.data(), numrows, reduced2, numfeatures, unit, reductiontype);
+                status = similarityMatrix(metric, reduced1, reduced2, numfeatures, fvs1smaller.data(), fvs2smaller.data(), output.data());
+            } else {
+                status = similarityMatrixSelf(metric, reduced1, numfeatures, fvs1smaller.data(), output.data());
+            }
+        } else {
+            // Post-reduction: compute full matrix first, then downsample into output
+            std::vector<float> fullMatrix(static_cast<size_t>(numcols) * static_cast<size_t>(numrows), 0.0f);
+            if (self == 1)
+                status = similarityMatrixSelf(metric, numcols, numfeatures, fvs1.data(), fullMatrix.data());
+            else
+                status = similarityMatrix(metric, numcols, numrows, numfeatures, fvs1.data(), ptr2, fullMatrix.data());
+
+            reduceSimilarityMatrix(fullMatrix.data(), output.data(), numcols, reduced1, numrows, reduced2, unit, reductiontype);
+        }
+    }
+
+    FILE* fpoutput = std::fopen(argv[6], "wb");
+    if (!fpoutput) {
+        std::fprintf(stderr, "similaritymatrix: failed to open output file: %s\n", argv[6]);
+        return 1;
+    }
+
+    std::fwrite(output.data(), sizeof(float), output.size(), fpoutput);
+    std::fclose(fpoutput);
+
     return status;
 }
 
+void reduceFeatureVectorMean(const float* source, float* target, int /*oldframes*/, int newframes, int numfeatures, int combine) {
+    int pos = 0;
+    const int posincrement = numfeatures * combine;
+    const float mult = 1.0f / static_cast<float>(combine);
 
-//takes average
-void reduceFeatureVectorMean(float * source, float * target, int oldframes, int newframes, int numfeatures, int combine) {
-	
-	int i,j,k; 
-	int pos=0; 
-	int posincrement=numfeatures*combine; 
-	int now; 
-	float average; 
-	
-	float mult = 1.0f/numfeatures; 
-	
-	for (i=0; i<newframes; ++i) {
-		
-		int newbasepos = i*numfeatures; 
-		
-		for (j=0; j<numfeatures; ++j) {
-			
-			now = pos+j; 
-			
-			
-			average = 0.0; 
-			
-			for (k=0; k<combine; ++k) {
-				
-				average	+= source[now+(k*numfeatures)]; 
-				
-			}
-			
-			target[newbasepos+j] = average * mult; 
-			
-			
-		}
-		
-		pos += posincrement; 
-		
-	}
-	
-	
+    for (int i = 0; i < newframes; ++i) {
+        const int newbasepos = i * numfeatures;
+        for (int j = 0; j < numfeatures; ++j) {
+            const int now = pos + j;
+            float sum = 0.0f;
+            for (int k = 0; k < combine; ++k) {
+                sum += source[now + (k * numfeatures)];
+            }
+            target[newbasepos + j] = sum * mult;
+        }
+        pos += posincrement;
+    }
 }
 
-//max
-void reduceFeatureVectorMax(float * source, float * target, int oldframes, int newframes, int numfeatures, int combine) {
-	
-	int i,j,k; 
-	int pos=0, posincrement=numfeatures*combine; 
-	int now; 
-	float max, test; 
-	
-	//	float mult = 1.0f/numfeatures; 
-	
-	for (i=0; i<newframes; ++i) {
-		
-		int newbasepos = i*numfeatures; 
-		
-		for (j=0; j<numfeatures; ++j) {
-			
-			now = pos+j; 
-			
-			
-			max = 0.0; 
-			
-			for (k=0; k<combine; ++k) {
-				
-				test = source[now+(k*numfeatures)]; 
-				
-				if(test>max) {max= test; }
-				
-			}
-			
-			target[newbasepos+j] = max; 
-			
-			
-		}
-		
-		pos += posincrement; 
-		
-	}
-	
-	
+void reduceFeatureVectorMax(const float* source, float* target, int /*oldframes*/, int newframes, int numfeatures, int combine) {
+    int pos = 0;
+    const int posincrement = numfeatures * combine;
+
+    for (int i = 0; i < newframes; ++i) {
+        const int newbasepos = i * numfeatures;
+        for (int j = 0; j < numfeatures; ++j) {
+            const int now = pos + j;
+            float maxVal = source[now];
+            for (int k = 1; k < combine; ++k) {
+                float test = source[now + (k * numfeatures)];
+                if (test > maxVal) maxVal = test;
+            }
+            target[newbasepos + j] = maxVal;
+        }
+        pos += posincrement;
+    }
 }
 
-
-
-//just Manhattan for now, increase number of these later; probably have to separate into different functions
-int similarityMatrixManhattan(int sizea, int sizeb, int numfeatures, float * a, float * b, float * output) {
-	
-	int i, j, k; 
-	
-	float mult= 1.0f/numfeatures; 
-	
-	for (i=0; i<sizea; ++i) {
-		
-		int pos = i*numfeatures; 
-		int framepos = i*sizeb; 
-		
-		for (j=0; j<sizeb; ++j) {
-			
-			int pos2= j*numfeatures; 
-			
-			float sum = 0.0; 
-			
-			for (k=0; k<numfeatures; ++k) {
-				
-				sum += fabs(a[pos+k]-b[pos2+k]); 	
-				
-			}
-			
-			sum *= mult; 
-			
-			output[framepos+j]= sum; 
-			
-			//no shortcuts here, not a symmetric matrix
-			//output[(j*numframes)+i]= sum; 
-			
-		}
-		
-		//won't print as it goes unless Pipe from SC? 
-		//		if(i%40==0) {
-		//			printf("similaritymatrix: finished up to column %d \n",i); 
-		//		}
-		
-	}
-	
-	
-	return 0; 
+int similarityMatrixManhattan(int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output) {
+    const float mult = 1.0f / static_cast<float>(numfeatures);
+    for (int i = 0; i < sizea; ++i) {
+        const int pos = i * numfeatures;
+        const int framepos = i * sizeb;
+        for (int j = 0; j < sizeb; ++j) {
+            const int pos2 = j * numfeatures;
+            float sum = 0.0f;
+            for (int k = 0; k < numfeatures; ++k) {
+                sum += std::fabs(a[pos + k] - b[pos2 + k]);
+            }
+            output[framepos + j] = sum * mult;
+        }
+    }
+    return 0;
 }
 
-//just Manhattan for now, increase number of these later; probably have to separate into different functions
-int similarityMatrixSelfManhattan(int sizea, int numfeatures, float * a, float * output) {
-	
-	int i, j, k; 
-	
-	float mult= 1.0f/numfeatures; 
-	
-	for (i=0; i<sizea; ++i) {
-		
-		int pos = i*numfeatures; 
-		int framepos = i*sizea; 
-		
-		for (j=i; j<sizea; ++j) {
-			
-			int pos2= j*numfeatures; 
-			
-			float sum = 0.0; 
-			
-			for (k=0; k<numfeatures; ++k) {
-				
-				sum += fabs(a[pos+k]-a[pos2+k]); 	
-				
-			}
-			
-			sum *= mult; 
-			
-			output[framepos+j]= sum; 
-			output[(j*sizea)+i]= sum; 
-			
-		}
-		
-	}
-	
-	
-	return 0; 
+int similarityMatrixSelfManhattan(int sizea, int numfeatures, const float* a, float* output) {
+    const float mult = 1.0f / static_cast<float>(numfeatures);
+    for (int i = 0; i < sizea; ++i) {
+        const int pos = i * numfeatures;
+        const int framepos = i * sizea;
+        for (int j = i; j < sizea; ++j) {
+            const int pos2 = j * numfeatures;
+            float sum = 0.0f;
+            for (int k = 0; k < numfeatures; ++k) {
+                sum += std::fabs(a[pos + k] - a[pos2 + k]);
+            }
+            sum *= mult;
+            output[framepos + j] = sum;
+            output[(j * sizea) + i] = sum;
+        }
+    }
+    return 0;
 }
 
-
-
-
-int similarityMatrixEuclidean(int sizea, int sizeb,  int numfeatures, float * a, float * b, float * output) {
-	
-	int i, j, k; 
-	
-	float mult= 1.0f/sqrt(numfeatures); //maximal separation adjustment 
-	float temp; 
-	
-	for (i=0; i<sizea; ++i) {
-		
-		int pos = i*numfeatures; 
-		int framepos = i*sizeb; 
-		
-		for (j=0; j<sizeb; ++j) {
-			
-			int pos2= j*numfeatures; 
-			
-			float sum = 0.0; 
-			
-			for (k=0; k<numfeatures; ++k) {
-				temp = (a[pos+k]-b[pos2+k]);
-				sum += temp*temp; 	
-				
-			}
-			
-			sum = sqrt(sum)*mult; 
-			
-			output[framepos+j]= sum; 
-			//output[(j*numframes)+i]= sum; 
-			
-		}
-		
-	}
-	
-	
-	return 0; 
+int similarityMatrixEuclidean(int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output) {
+    const float mult = 1.0f / std::sqrt(static_cast<float>(numfeatures));
+    for (int i = 0; i < sizea; ++i) {
+        const int pos = i * numfeatures;
+        const int framepos = i * sizeb;
+        for (int j = 0; j < sizeb; ++j) {
+            const int pos2 = j * numfeatures;
+            float sum = 0.0f;
+            for (int k = 0; k < numfeatures; ++k) {
+                float temp = a[pos + k] - b[pos2 + k];
+                sum += temp * temp;
+            }
+            output[framepos + j] = std::sqrt(sum) * mult;
+        }
+    }
+    return 0;
 }
 
-
-int similarityMatrixSelfEuclidean(int sizea, int numfeatures, float * a, float * output) {
-	
-	int i, j, k; 
-	
-	float mult= 1.0f/sqrt(numfeatures); //maximal separation adjustment 
-	float temp; 
-	
-	for (i=0; i<sizea; ++i) {
-		
-		int pos = i*numfeatures; 
-		int framepos = i*sizea; 
-		
-		for (j=i; j<sizea; ++j) {
-			
-			int pos2= j*numfeatures; 
-			
-			float sum = 0.0; 
-			
-			for (k=0; k<numfeatures; ++k) {
-				temp = (a[pos+k]-a[pos2+k]);
-				sum += temp*temp; 	
-				
-			}
-			
-			sum = sqrt(sum)*mult; 
-			
-			output[framepos+j]= sum; 
-			output[(j*sizea)+i]= sum; 
-			
-		}
-		
-	}
-	
-	
-	return 0; 
+int similarityMatrixSelfEuclidean(int sizea, int numfeatures, const float* a, float* output) {
+    const float mult = 1.0f / std::sqrt(static_cast<float>(numfeatures));
+    for (int i = 0; i < sizea; ++i) {
+        const int pos = i * numfeatures;
+        const int framepos = i * sizea;
+        for (int j = i; j < sizea; ++j) {
+            const int pos2 = j * numfeatures;
+            float sum = 0.0f;
+            for (int k = 0; k < numfeatures; ++k) {
+                float temp = a[pos + k] - a[pos2 + k];
+                sum += temp * temp;
+            }
+            sum = std::sqrt(sum) * mult;
+            output[framepos + j] = sum;
+            output[(j * sizea) + i] = sum;
+        }
+    }
+    return 0;
 }
 
+int similarityMatrixCosine(int sizea, int sizeb, int numfeatures, const float* a, const float* b, float* output) {
+    for (int i = 0; i < sizea; ++i) {
+        const int pos = i * numfeatures;
+        const int framepos = i * sizeb;
 
+        float sum = 0.0f;
+        for (int k = 0; k < numfeatures; ++k) {
+            float temp = a[pos + k];
+            sum += temp * temp;
+        }
+        const float norm1 = (sum > 0.000001f) ? std::sqrt(sum) : 1.0f;
 
-
-int similarityMatrixCosine(int sizea, int sizeb,  int numfeatures, float * a, float * b, float * output) {
-	
-	int i, j, k; 
-	
-	//float mult= 1.0f/numfeatures; 
-	float temp; 
-	
-	for (i=0; i<sizea; ++i) {
-		
-		int pos = i*numfeatures; 
-		int framepos = i*sizeb; 
-		
-		float norm1; 
-		float sum=0.0; 
-		
-		for (k=0; k<numfeatures; ++k) {
-			temp = a[pos+k];
-			sum += temp*temp; 	
-			
-		}
-		
-		if(sum>0.000001f)
-			norm1 = sqrt(sum); 
-		else 
-			norm1 = 1.0; 
-		
-		for (j=0; j<sizeb; ++j) {
-			
-			int pos2= j*numfeatures; 
-			
-			float norm2 = 0.0; 
-			float innerproduct = 0.0; 
-			sum = 0.0; 
-			
-			for (k=0; k<numfeatures; ++k) {
-				
-				innerproduct += b[pos2+k]*a[pos+k]; 
-				
-				temp = b[pos2+k];
-				sum += temp*temp; 	
-				
-			}
-			
-			if(sum>0.000001f)
-				norm2 = sqrt(sum); 
-			else 
-				norm2 = 1.0; 
-			
-			sum = 1.0- (innerproduct/(norm1*norm2)); //1.0- sum is dissimilarity
-			
-			output[framepos+j]= sum; 
-			//output[(j*numframes)+i]= sum; 
-			
-		}
-		
-	}
-	
-	
-	return 0; 
+        for (int j = 0; j < sizeb; ++j) {
+            const int pos2 = j * numfeatures;
+            float innerproduct = 0.0f;
+            sum = 0.0f;
+            for (int k = 0; k < numfeatures; ++k) {
+                innerproduct += b[pos2 + k] * a[pos + k];
+                float temp = b[pos2 + k];
+                sum += temp * temp;
+            }
+            const float norm2 = (sum > 0.000001f) ? std::sqrt(sum) : 1.0f;
+            output[framepos + j] = 1.0f - (innerproduct / (norm1 * norm2));
+        }
+    }
+    return 0;
 }
 
+int similarityMatrixSelfCosine(int sizea, int numfeatures, const float* a, float* output) {
+    for (int i = 0; i < sizea; ++i) {
+        const int pos = i * numfeatures;
+        const int framepos = i * sizea;
 
+        float sum = 0.0f;
+        for (int k = 0; k < numfeatures; ++k) {
+            float temp = a[pos + k];
+            sum += temp * temp;
+        }
+        const float norm1 = (sum > 0.000001f) ? std::sqrt(sum) : 1.0f;
 
-
-int similarityMatrixSelfCosine(int sizea, int numfeatures, float * a, float * output) {
-	
-	int i, j, k; 
-	
-	//float mult= 1.0f/numfeatures; 
-	float temp; 
-	
-	for (i=0; i<sizea; ++i) {
-		
-		int pos = i*numfeatures; 
-		int framepos = i*sizea; 
-		
-		float norm1; 
-		float sum=0.0; 
-		
-		for (k=0; k<numfeatures; ++k) {
-			temp = a[pos+k];
-			sum += temp*temp; 	
-			
-		}
-		
-		if(sum>0.000001f)
-			norm1 = sqrt(sum); 
-		else 
-			norm1 = 1.0; 
-		
-		for (j=i; j<sizea; ++j) {
-			
-			int pos2= j*numfeatures; 
-			
-			float norm2 = 0.0; 
-			float innerproduct = 0.0; 
-			sum = 0.0; 
-			
-			for (k=0; k<numfeatures; ++k) {
-				
-				innerproduct += a[pos2+k]*a[pos+k]; 
-				
-				temp = a[pos2+k];
-				sum += temp*temp; 	
-				
-			}
-			
-			if(sum>0.000001f)
-				norm2 = sqrt(sum); 
-			else 
-				norm2 = 1.0; 
-			
-			sum = 1.0-(innerproduct/(norm1*norm2)); 
-			
-			output[framepos+j]= sum; 
-			output[(j*sizea)+i]= sum; 
-			
-		}
-		
-	}
-	
-	
-	return 0; 
+        for (int j = i; j < sizea; ++j) {
+            const int pos2 = j * numfeatures;
+            float innerproduct = 0.0f;
+            sum = 0.0f;
+            for (int k = 0; k < numfeatures; ++k) {
+                innerproduct += a[pos2 + k] * a[pos + k];
+                float temp = a[pos2 + k];
+                sum += temp * temp;
+            }
+            const float norm2 = (sum > 0.000001f) ? std::sqrt(sum) : 1.0f;
+            sum = 1.0f - (innerproduct / (norm1 * norm2));
+            output[framepos + j] = sum;
+            output[(j * sizea) + i] = sum;
+        }
+    }
+    return 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-void reduceSimilarityMatrixMean(float * source, float * target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit) {
-	
-	int i,j,k, l; 
-	
-	float average; 
-	
-	float mult = 1.0f/(unit*unit); 
-	
-	for (i=0; i<numcolumnsnew; ++i) {
-		
-		int newbaseindex = i*numrowsnew; 
-		int oldbaseindex = i*unit*numrowsold; 
-		
-		//can't go from j=i, not symmetric in general
-		for (j=0; j<numrowsnew; ++j) {
-			
-			//int columnposold = j*unit; 
-			
-			int basepos = oldbaseindex + (j*unit);
-			
-			//calculate for this unit by unit square block
-			
-			average = 0.0; 
-			
-			
-			//columns
-			for (l=0; l<unit; ++l) {
-				
-				int reallybase = basepos+(l*numrowsold); 
-				
-				//rows
-				for (k=0; k<unit; ++k) {
-					
-					average += source[reallybase+k]; 
-				}
-				
-				
-			}
-			
-			float temp = average * mult; 
-			//symmetric
-			target[newbaseindex+j] = temp; 
-			//target[j*numcolumnsnew+i] = temp; 
-			
-		}
-		
-	}
-	
-	
+void reduceSimilarityMatrixMean(const float* source, float* target, int /*numcolumnsold*/, int numcolumnsnew, int numrowsold, int numrowsnew, int unit) {
+    const float mult = 1.0f / static_cast<float>(unit * unit);
+    for (int i = 0; i < numcolumnsnew; ++i) {
+        const int newbaseindex = i * numrowsnew;
+        const int oldbaseindex = i * unit * numrowsold;
+        for (int j = 0; j < numrowsnew; ++j) {
+            const int basepos = oldbaseindex + (j * unit);
+            float average = 0.0f;
+            for (int l = 0; l < unit; ++l) {
+                const int reallybase = basepos + (l * numrowsold);
+                for (int k = 0; k < unit; ++k) {
+                    average += source[reallybase + k];
+                }
+            }
+            target[newbaseindex + j] = average * mult;
+        }
+    }
 }
 
-
-
-
-void reduceSimilarityMatrixMin(float * source, float * target, int numcolumnsold, int numcolumnsnew, int numrowsold, int numrowsnew, int unit) {
-	
-	int i,j,k, l; 
-	
-	float min, temp; 
-	
-	//float mult = 1.0f/(unit*unit); 
-	
-	for (i=0; i<numcolumnsnew; ++i) {
-		
-		int newbaseindex = i*numrowsnew; 
-		int oldbaseindex = i*unit*numrowsold; 
-		
-		//can't go from j=i, not symmetric in general
-		for (j=0; j<numrowsnew; ++j) {
-			
-			//int columnposold = j*unit; 
-			
-			int basepos = oldbaseindex + (j*unit);
-			
-			//calculate for this unit by unit square block
-			
-			min = 999999.9f; 
-			
-			//columns
-			for (l=0; l<unit; ++l) {
-				
-				int reallybase = basepos+(l*numrowsold); 
-				
-				//rows
-				for (k=0; k<unit; ++k) {
-					
-					temp = source[reallybase+k]; 
-					
-					if (temp<min) min = temp;
-				}
-				
-				
-			}
-			
-			
-			target[newbaseindex+j] = min; 
-			
-		}
-		
-	}
-	
-	
+void reduceSimilarityMatrixMin(const float* source, float* target, int /*numcolumnsold*/, int numcolumnsnew, int numrowsold, int numrowsnew, int unit) {
+    for (int i = 0; i < numcolumnsnew; ++i) {
+        const int newbaseindex = i * numrowsnew;
+        const int oldbaseindex = i * unit * numrowsold;
+        for (int j = 0; j < numrowsnew; ++j) {
+            const int basepos = oldbaseindex + (j * unit);
+            float minVal = 999999.9f;
+            for (int l = 0; l < unit; ++l) {
+                const int reallybase = basepos + (l * numrowsold);
+                for (int k = 0; k < unit; ++k) {
+                    float temp = source[reallybase + k];
+                    if (temp < minVal) minVal = temp;
+                }
+            }
+            target[newbaseindex + j] = minVal;
+        }
+    }
 }
-
-
-
-//
-//void reduceSimilarityMatrixMax(float * source, float * target, int numcolumnsold, int numcolumnsnew, int unit) {
-//	
-//	int i,j,k, l; 
-//	
-//	float max, temp; 
-//
-//	for (i=0; i<numcolumnsnew; ++i) {
-//		
-//		int newbaseindex = i*numcolumnsnew; 
-//		int oldbaseindex = i*unit*numcolumnsold; 
-//		
-//		for (j=i; j<numcolumnsnew; ++j) {
-//			
-//			//int columnposold = j*unit; 
-//			
-//			int basepos = oldbaseindex + (j*unit);
-//			
-//			//calculate for this unit by unit square block
-//			
-//			max = 0.0; 
-//			
-//			//rows
-//			for (k=0; k<unit; ++k) {
-//				
-//				//columns
-//				for (l=0; l<unit; ++l) {
-//					
-//					temp =  source[basepos+(l*numcolumnsold)+k]; 
-//					
-//					if (temp>max) max = temp; 
-//				}
-//				
-//				
-//			}
-//			
-//			target[newbaseindex+j] = max; 
-//			target[j*numcolumnsnew+i] = max; 
-//			
-//		}
-//		
-//	}
-//	
-//	
-//}
-

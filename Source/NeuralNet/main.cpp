@@ -3,220 +3,237 @@
  *  NeuralNet
  *
  *  Created by Chris Kiefer on 05/11/2007.
- *  Copyright 2007 __MyCompanyName__. All rights reserved.
- *
- * This code passes commands and data to the neural network
- *
+ *  Updated for ISO C++17 and cross-platform file I/O in SCMIR2.
+ *  Released under GNU GPL v3.0 (see COPYING).
  */
- 
+
+#include <fstream>
+#include <iomanip>
 #include <iostream>
-#include <string>
 #include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 #include "ffnet.h"
 
 using namespace std;
 
-FeedForwardNetwork *net;
+FeedForwardNetwork* net = nullptr;
 
-//string to int, see http://www.codeguru.com/forum/showthread.php?t=231054
 template <class T>
-bool from_string(T& t, 
-                 const std::string& s, 
-                 std::ios_base& (*f)(std::ios_base&))
-{
-  std::istringstream iss(s);
-  return !(iss >> f >> t).fail();
+bool from_string(T& t, const std::string& s, std::ios_base& (*f)(std::ios_base&)) {
+    std::istringstream iss(s);
+    return !(iss >> f >> t).fail();
 }
 
-void init(int getInitWeight) throw(int)
-{
-	string input;
-	int nIn, nHidden, nOut;
-	double learningRate, initWeight = 1.0;
-	//num inputs
-	cin >> input;
-	if(!from_string<int>(nIn, input, std::dec)) {throw(-1);	}
-	cin >> input;
-	if(!from_string<int>(nHidden, input, std::dec)) {throw(-1);	}
-	cin >> input;
-	if(!from_string<int>(nOut, input, std::dec)) {throw(-1);	}
-	cin >> input;
-	if(!from_string<double>(learningRate, input, std::dec)) {throw(-1);	}
-	if (getInitWeight == 1) {
-		cin >> input;
-		if(!from_string<double>(initWeight, input, std::dec)) {throw(-1);	}
-	};
-	
-	net->init(nIn, nHidden, nOut, learningRate, initWeight);
-	
-	cout << "initialised\n";
+void init(istream& in, int getInitWeight) {
+    string input;
+    int nIn = 0, nHidden = 0, nOut = 0;
+    double learningRate = 0.05, initWeight = 1.0;
+
+    if (!(in >> input) || !from_string<int>(nIn, input, std::dec)) throw runtime_error("invalid nIn");
+    if (!(in >> input) || !from_string<int>(nHidden, input, std::dec)) throw runtime_error("invalid nHidden");
+    if (!(in >> input) || !from_string<int>(nOut, input, std::dec)) throw runtime_error("invalid nOut");
+    if (!(in >> input) || !from_string<double>(learningRate, input, std::dec)) throw runtime_error("invalid learningRate");
+    if (getInitWeight == 1) {
+        if (!(in >> input) || !from_string<double>(initWeight, input, std::dec)) throw runtime_error("invalid initWeight");
+    }
+
+    net->init(nIn, nHidden, nOut, learningRate, initWeight);
+    cout << "initialised\n";
 }
 
-void calculate() throw(int)
-{
-	string input;
-	double *inputs = new double[net->nIn];
-	for(int i = 0; i < net->nIn; i++) {
-		cin >> input;
-		if(!from_string<double>(inputs[i], input, std::dec)) {throw(-1);	}
-	}
-	cout << "calculating...\n";
-	
-	double* result = net->calculate(inputs);
-	
-	cout << "Result: [";
-	for(int i = 0; i < net->nOut; i++) {
-		cout << (i>0?",":"");
-		cout << result[i];
-	}
-	cout << "]" << endl;
+void calculate(istream& in) {
+    string input;
+    vector<double> inputs(static_cast<size_t>(net->nIn));
+    for (int i = 0; i < net->nIn; i++) {
+        if (!(in >> input) || !from_string<double>(inputs[static_cast<size_t>(i)], input, std::dec)) {
+            throw runtime_error("invalid input value");
+        }
+    }
+    cout << "calculating...\n";
+
+    double* result = net->calculate(inputs.data());
+
+    cout << "Result: [";
+    for (int i = 0; i < net->nOut; i++) {
+        cout << (i > 0 ? "," : "") << result[i];
+    }
+    cout << "]" << endl;
 }
 
-void train1() throw(int)
-{
-	string input;
-	double *inputs = new double[net->nIn];
-	for(int i = 0; i < net->nIn; i++) {
-		cin >> input;
-		if(!from_string<double>(inputs[i], input, std::dec)) {throw(-1);	}
-	}
-	double *targets = new double[net->nOut];
-	for(int i = 0; i < net->nOut; i++) {
-		cin >> input;
-		if(!from_string<double>(targets[i], input, std::dec)) {throw(-1);	}
-	}
-	
-	cout << "training...\n";
-	net->train1(inputs,targets);
-	cout << "trained\n";
-	
+void train1(istream& in) {
+    string input;
+    vector<double> inputs(static_cast<size_t>(net->nIn));
+    for (int i = 0; i < net->nIn; i++) {
+        if (!(in >> input) || !from_string<double>(inputs[static_cast<size_t>(i)], input, std::dec)) {
+            throw runtime_error("invalid train1 input");
+        }
+    }
+    vector<double> targets(static_cast<size_t>(net->nOut));
+    for (int i = 0; i < net->nOut; i++) {
+        if (!(in >> input) || !from_string<double>(targets[static_cast<size_t>(i)], input, std::dec)) {
+            throw runtime_error("invalid train1 target");
+        }
+    }
+
+    cout << "training...\n";
+    net->train1(inputs.data(), targets.data());
+    cout << "trained\n";
 }
 
-void train() throw(int)
-{
-	string input;
-	int sets, maxEpochs;
-	double errorTarget;
-	cin >> input;
-	if(!from_string<int>(maxEpochs, input, std::dec)) {throw(-1);}
-	cin >> input;
-	if(!from_string<double>(errorTarget, input, std::dec)) {throw(-1);}
-	cin >> input;
-	if(!from_string<int>(sets, input, std::dec)) {throw(-1);}
+void train(istream& in) {
+    string input;
+    int sets = 0, maxEpochs = 0;
+    double errorTarget = 0.0;
+    if (!(in >> input) || !from_string<int>(maxEpochs, input, std::dec)) throw runtime_error("invalid maxEpochs");
+    if (!(in >> input) || !from_string<double>(errorTarget, input, std::dec)) throw runtime_error("invalid errorTarget");
+    if (!(in >> input) || !from_string<int>(sets, input, std::dec)) throw runtime_error("invalid sets");
 
-	double **inputs = new double* [sets];
-	double **targets = new double* [sets];
-	
-	for(int set = 0; set < sets; set++) {
-		double *inputVector = new double[net->nIn];
-		inputs[set] = inputVector;
-		for(int i = 0; i < net->nIn; i++) {
-			cin >> input;
-			if(!from_string<double>(inputVector[i], input, std::dec)) {throw(-1);	}
-		}
+    double** inputs = new double*[sets];
+    double** targets = new double*[sets];
 
-		double *targetVector = new double[net->nOut];
-		targets[set] = targetVector;
-		for(int i = 0; i < net->nOut; i++) {
-			cin >> input;
-			if(!from_string<double>(targetVector[i], input, std::dec)) {throw(-1);	}
-		}
-	}
-	
-	cout << "training...\n";
-	net->train(inputs, targets, sets, errorTarget, maxEpochs);
-	cout << "trained\n";
+    for (int set = 0; set < sets; set++) {
+        double* inputVector = new double[net->nIn];
+        inputs[set] = inputVector;
+        for (int i = 0; i < net->nIn; i++) {
+            if (!(in >> input) || !from_string<double>(inputVector[i], input, std::dec)) {
+                throw runtime_error("invalid training input");
+            }
+        }
+
+        double* targetVector = new double[net->nOut];
+        targets[set] = targetVector;
+        for (int i = 0; i < net->nOut; i++) {
+            if (!(in >> input) || !from_string<double>(targetVector[i], input, std::dec)) {
+                throw runtime_error("invalid training target");
+            }
+        }
+    }
+
+    cout << "training...\n";
+    net->train(inputs, targets, sets, errorTarget, maxEpochs);
+    cout << "trained\n";
+
+    for (int set = 0; set < sets; set++) {
+        delete[] inputs[set];
+        delete[] targets[set];
+    }
+    delete[] inputs;
+    delete[] targets;
 }
 
-/*
-Specify the weights and biases
-*/
-void set() throw (int)
-{
-	init(0);
-	string input;
-	double val;
-	cout << "Loading network values\n";
-	for(int i = 0; i < net->nHidden; i++) {
-		for(int j = 0; j < net->nIn; j++) {
-			cin >> input;
-			if(!from_string<double>(val, input, std::dec)) {throw(-1);	}
-			net->weightsH[i][j] = val;
-			cout << val << endl;
-		}
-	}
-	for(int i = 0; i < net->nHidden; i++) {
-		cin >> input;
-		if(!from_string<double>(val, input, std::dec)) {throw(-1);	}
-		net->biasH[i] = val;
-			cout << val << endl;
-	}
-	for(int i = 0; i < net->nOut; i++) {
-		for(int j = 0; j < net->nHidden; j++) {
-			cin >> input;
-			if(!from_string<double>(val, input, std::dec)) {throw(-1);	}
-			net->weightsO[i][j] = val;
-			cout << val << endl;
-		}
-	}
-	for(int i = 0; i < net->nOut; i++) {
-		cin >> input;
-		if(!from_string<double>(val, input, std::dec)) {throw(-1);	}
-		net->biasO[i] = val;
-			cout << val << endl;
-	}
-	cout << "Loaded\n";
-	net->viewNN();
+void setNet(istream& in, bool quietLoad) {
+    init(in, 0);
+    string input;
+    double val = 0.0;
+    if (!quietLoad) cout << "Loading network values\n";
+    for (int i = 0; i < net->nHidden; i++) {
+        for (int j = 0; j < net->nIn; j++) {
+            if (!(in >> input) || !from_string<double>(val, input, std::dec)) throw runtime_error("invalid weightH");
+            net->weightsH[i][j] = val;
+            if (!quietLoad) cout << val << endl;
+        }
+    }
+    for (int i = 0; i < net->nHidden; i++) {
+        if (!(in >> input) || !from_string<double>(val, input, std::dec)) throw runtime_error("invalid biasH");
+        net->biasH[i] = val;
+        if (!quietLoad) cout << val << endl;
+    }
+    for (int i = 0; i < net->nOut; i++) {
+        for (int j = 0; j < net->nHidden; j++) {
+            if (!(in >> input) || !from_string<double>(val, input, std::dec)) throw runtime_error("invalid weightO");
+            net->weightsO[i][j] = val;
+            if (!quietLoad) cout << val << endl;
+        }
+    }
+    for (int i = 0; i < net->nOut; i++) {
+        if (!(in >> input) || !from_string<double>(val, input, std::dec)) throw runtime_error("invalid biasO");
+        net->biasO[i] = val;
+        if (!quietLoad) cout << val << endl;
+    }
+    if (!quietLoad) {
+        cout << "Loaded\n";
+        net->viewNN();
+    }
 }
 
-int main (int argc, char * const argv[]) {
-    // insert code here...
-    std::cout << "Neural Network v0.1\n";
-	net = new FeedForwardNetwork;
+static void dumpToStream(ostream& out) {
+    for (int i = 0; i < net->nHidden; i++) {
+        for (int j = 0; j < net->nIn; j++) {
+            out << setprecision(15) << net->weightsH[i][j] << '\n';
+        }
+    }
+    for (int i = 0; i < net->nHidden; i++) {
+        out << setprecision(15) << net->biasH[i] << '\n';
+    }
+    for (int i = 0; i < net->nOut; i++) {
+        for (int j = 0; j < net->nHidden; j++) {
+            out << setprecision(15) << net->weightsO[i][j] << '\n';
+        }
+    }
+    for (int i = 0; i < net->nOut; i++) {
+        out << setprecision(15) << net->biasO[i] << '\n';
+    }
+}
 
-	string cmd;
-	int loop=1;
+// Supports both interactive stdin/stdout (NeuralNet) and file mode (NeuralNet <cmd_file> [dump_out_file])
+int main(int argc, char* const argv[]) {
+    std::cout << "Neural Network v0.2\n";
+    net = new FeedForwardNetwork;
 
-	//process commands
-	while(loop) {
-		cin >> cmd;
-		if (cmd.compare("quit") == 0) {
-			loop=0;
-		}
-		else 
-		if (cmd.compare("init") == 0) {
-			init(1);
-		}
-		else
-		if (cmd.compare("calc") == 0) {
-			calculate();
-		}
-		else
-		if (cmd.compare("train1") == 0) {
-			train1();
-		}
-		else
-		if (cmd.compare("train") == 0) {
-			train();
-		}
-		else
-		if (cmd.compare("set") == 0) {
-			set();
-		}
-		else
-		if (cmd.compare("view") == 0) {
-			net->viewNN();
-		}
-		else
-		if (cmd.compare("dump") == 0) {
-			net->dumpNN();
-		}
-		else
-		{
-			cout << "Sorry i don't understand\n";
-		}
-	};
-	
+    ifstream fileIn;
+    istream* inPtr = &cin;
+    const bool hasInputFile = (argc >= 2);
+    const bool hasDumpFile = (argc >= 3);
+
+    if (hasInputFile) {
+        fileIn.open(argv[1]);
+        if (!fileIn.is_open()) {
+            cerr << "NeuralNet: failed to open command file: " << argv[1] << "\n";
+            delete net;
+            return 1;
+        }
+        inPtr = &fileIn;
+    }
+
+    try {
+        string cmd;
+        while (*inPtr >> cmd) {
+            if (cmd == "quit") {
+                break;
+            } else if (cmd == "init") {
+                init(*inPtr, 1);
+            } else if (cmd == "calc") {
+                calculate(*inPtr);
+            } else if (cmd == "train1") {
+                train1(*inPtr);
+            } else if (cmd == "train") {
+                train(*inPtr);
+            } else if (cmd == "set") {
+                setNet(*inPtr, hasDumpFile);
+            } else if (cmd == "view") {
+                net->viewNN();
+            } else if (cmd == "dump") {
+                if (hasDumpFile) {
+                    ofstream dumpOut(argv[2]);
+                    if (!dumpOut.is_open()) {
+                        throw runtime_error("failed to open dump output file");
+                    }
+                    dumpToStream(dumpOut);
+                } else {
+                    net->dumpNN();
+                }
+            } else {
+                cout << "Sorry i don't understand\n";
+            }
+        }
+    } catch (const exception& e) {
+        cerr << "NeuralNet error: " << e.what() << "\n";
+        delete net;
+        return 1;
+    }
+
+    delete net;
     return 0;
 }
-

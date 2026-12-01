@@ -1,286 +1,185 @@
-//This code is part of an extension set for SuperCollider 3 (http://supercollider.sourceforge.net/). We follow the same license terms for SuperCollider 3, releasing under GNU GPL 3 
-//all non-GHMM code here by Nick Collins http://www.cogs.susx.ac.uk/users/nc81/index.html
-//GHMM code from http://home.gna.org/dhmm/ and by Daniel Roggen, modified BSD, license at top of the dhmm.h and .cpp files
+// This code is part of SCMIR2 for SuperCollider 3, released under GNU GPL v3.0 (see COPYING).
+// Non-DHMM code by Nick Collins; DHMM by Daniel Roggen (BSD-2-Clause, see dhmm.h).
+// Updated for cross-platform C++17 portability in SCMIR2.
 
-
-#include <stdio.h>
-#include <stdlib.h>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <iostream>
+#include <vector>
 #include "dhmm.h"
 
+// Mode 0 (create & train): 0 <numstates> <numsymbols> <input_file> <out_model_file> <numiterations>
+// Mode 1 (generate):       1 <model_file> <steps> <output_file>
+// Mode 2 (Viterbi):        2 <model_file> <input_file> <output_file>
+// Mode 3 (probability):    3 <model_file> <input_file> <output_file>
 
+int main(int argc, char* const argv[]) {
+    if (argc < 5) {
+        std::cerr << "hmm: insufficient arguments\n";
+        return 1;
+    }
 
-//arguments
-//mode 0 create and train
-//0, int numstates, int numsymbols, input filename (training sequences), out model filename
+    const int calltype = std::atoi(argv[1]);
+    DHMM* hmm = nullptr;
 
-//mode 1 generate state sequence:
-//1, model filename, output filename 
+    if (calltype == 0) {
+        if (argc < 7) {
+            std::cerr << "Usage: hmm 0 <numstates> <numsymbols> <input_file> <model_file> <numiterations>\n";
+            return 1;
+        }
+        const int numstates = std::atoi(argv[2]);
+        const int numsymbols = std::atoi(argv[3]);
 
-//mode 2 most likely state sequence given observation sequence:
-//2, model filename, input filename, output filename 
+        hmm = new DHMM(numstates, numsymbols);
+        std::cout << "Learning the HMM model" << std::endl;
 
-//mode 3 observation sequence probability 
-//3, model filename, input filename, output filename 
+        FILE* fpinput = std::fopen(argv[4], "rb");
+        if (!fpinput) {
+            std::cerr << "hmm: failed to open training file: " << argv[4] << "\n";
+            delete hmm;
+            return 1;
+        }
 
+        int32_t numsequences = 0;
+        if (std::fread(&numsequences, sizeof(int32_t), 1, fpinput) != 1 || numsequences < 0) {
+            std::fclose(fpinput);
+            delete hmm;
+            return 1;
+        }
 
-//can also calculate probability of a given state sequence; may need to pass a set of them, to find most likely
+        std::vector<Observation> obsinput;
+        obsinput.reserve(static_cast<size_t>(numsequences));
 
+        for (int32_t i = 0; i < numsequences; ++i) {
+            int32_t seqlength = 0;
+            if (std::fread(&seqlength, sizeof(int32_t), 1, fpinput) != 1 || seqlength < 0) {
+                std::fclose(fpinput);
+                delete hmm;
+                return 1;
+            }
+            std::vector<uint32_t> raw(static_cast<size_t>(seqlength), 0u);
+            if (seqlength > 0 &&
+                std::fread(raw.data(), sizeof(uint32_t), static_cast<size_t>(seqlength), fpinput) != static_cast<size_t>(seqlength)) {
+                std::fclose(fpinput);
+                delete hmm;
+                return 1;
+            }
+            Observation vec(raw.begin(), raw.end());
+            obsinput.push_back(std::move(vec));
+        }
+        std::fclose(fpinput);
 
-int main (int argc, char * const argv[]) {
- 
-    int i,j;
-    
-	DHMM *hmm;
-    
-    //unsigned int nbData=0;
-	//char filename[256];
-	
-	int calltype = atoi(argv[1]); 	
-	
-	int numstates; //number hidden states
-	int numsymbols; //number of observable symbols (assumes discrete observation data, eg vector quantised feature vectors into single nonnegative integers)
-    
-	if (calltype ==0) {
-		
-		numstates = atoi(argv[2]); 	
-		numsymbols = atoi(argv[3]); 	
-        
-        //std::cout << "numstates" << numstates << " "  << "numsymbols" << numsymbols << std::endl; 
-		
-        
-        hmm = new DHMM(numstates, numsymbols); 
-        
-        
-        //hmm->Print();
-        
-        
-		//sprintf(filename,argv[3]); //"/Applications/SuperCollider/SuperCollider3.4/gmminput.temp");
+        const int nStates = static_cast<int>(hmm->GetNumStates());
+        for (int k = 0; k < nStates; ++k) {
+            hmm->GetState(static_cast<unsigned>(k)).Initialise();
+        }
 
-		std::cout << "Learning the HMM model" << std::endl; 
-		
-        //dataset = g.loadDataFile(filename); 	
-		
-        //LOAD TRAINING DATA
-        
-		//sprintf(filename,argv[4]); //"/Applications/SuperCollider/SuperCollider3.4/gmminput.temp");
-		
-        FILE * fpinput;
-		
-		fpinput = fopen(argv[4], "rb");
-		
-		//float * inputdata = new int[numfeatures]; 
-		
-        int numsequences; 
-        
-		fread(&numsequences, sizeof(int), 1, fpinput);
-		
-        vector<Observation> obsinput; 
-        
-        for (i=0; i<numsequences; ++i) {
-                
-            int seqlength; 
-            
-            fread(&seqlength, sizeof(int), 1, fpinput);
-            
-            unsigned int * pint = new unsigned int[seqlength]; 
-            //int * pint = new int[seqlength]; 
-            
-            fread(pint, sizeof(unsigned int), seqlength, fpinput);
-            
-            vector<unsigned int> vec; 
-            
-            vec.assign(pint, pint + seqlength);
-            
-            obsinput.push_back(vec); 
-            
-            delete [] pint; 
-            
-        };
-        
-		fclose(fpinput); 
+        const int numiterations = std::atoi(argv[6]);
+        if (!obsinput.empty()) {
+            hmm->BaumWelch(obsinput, static_cast<unsigned>(std::max(1, numiterations)));
+        }
 
-        
-       // cout << obsinput << nl; 
-        
-//        vector<Observation>::iterator itr2; 
-//       
-//        for ( itr2 = obsinput.begin(); itr2 < obsinput.end(); ++itr2 ) {
-//            
-//            Observation::iterator itr;
-//            
-//            for ( itr = (*itr2).begin(); itr < (*itr2).end(); ++itr ) {
-//                
-//                int val = *itr; 
-//                
-//                cout << val << " ";
-//                
-//            }
-//
-//            cout << std::endl; 
-//            
-//        };
-        
-        
-        int numstates = hmm->GetNumStates(); 
-        
-        for(int k=0; k<numstates; ++k) 
-            hmm->GetState(k).Initialise();
-    
-        int numiterations = atoi(argv[6]);
-        
-        hmm->BaumWelch(obsinput,numiterations); 
-        
-        //hmm->test(); 
-
-        //hmm->Print();
-        
-        //need to have vector<Observation>
-        //sprintf(filename,argv[5]); //"/Applications/SuperCollider/SuperCollider3.4/gmminput.temp");
-		        
         std::cout << "saving the result to " << argv[5] << std::endl;
+        hmm->Save(argv[5]);
+        std::cout << "ok" << std::endl;
+    } else if (calltype == 1) {
+        hmm = new DHMM(1, 1);
+        hmm->Load(argv[2]);
 
-		hmm->Save(argv[5]);
-		std::cout << "ok" << std::endl;
-	} 
-	
-	else if (calltype ==1) {
-        
-        //sprintf(filename,argv[2]); 
-		
-        hmm = new DHMM(1,1); 
-        
-		hmm->Load(argv[2]);	
-		
-        //hmm->Print();
-        
-        int steps = atoi(argv[3]); 
-        
-        //typedef vector<Symbol> Observation;
-        
-        Observation obs = hmm->GenerateSequence(steps); 
-        
-        FILE * fpoutput = fopen(argv[4], "wb");
-		
-        int size = obs.size(); 
-        
-        fwrite(&size, sizeof(int), 1, fpoutput);
-        
-        Observation::iterator itr;
-        
-        for ( itr = obs.begin(); itr < obs.end(); ++itr ) {
-            
-            int val = *itr; 
-            
-            fwrite(&val, sizeof(int), 1, fpoutput);
-        
+        const int steps = std::atoi(argv[3]);
+        Observation obs = hmm->GenerateSequence(steps);
+
+        FILE* fpoutput = std::fopen(argv[4], "wb");
+        if (!fpoutput) {
+            std::cerr << "hmm: failed to open output file: " << argv[4] << "\n";
+            delete hmm;
+            return 1;
         }
-        
-		//std::cout << "\n " << argv[3] << " "; 
-		//fwrite(&minindex, sizeof(int), 1, fpoutput); 
-		
-		//fwrite(probs, sizeof(float), numstates, fpoutput); 
-		
-		fclose(fpoutput); 
 
-    }
-    
-    //Viterbi, find best matching hidden state sequence
-    else if (calltype ==2) {
-
-        
-        hmm = new DHMM(1,1); 
-        
-		hmm->Load(argv[2]);	
-		
-        FILE * fpinput;
-		
-		fpinput = fopen(argv[3], "rb");
-		
-        int seqlength; 
-        
-        fread(&seqlength, sizeof(int), 1, fpinput);
-        
-        unsigned int * pint = new unsigned int[seqlength]; 
-
-        fread(pint, sizeof(unsigned int), seqlength, fpinput);
-        
-        vector<unsigned int> vec; 
-        
-        vec.assign(pint, pint + seqlength);
-
-        delete [] pint; 
-
-		fclose(fpinput);
-        
-        //typedef vector<Symbol> Observation;
-        
-        Observation obs = hmm->GetProbableStateSequence(vec); 
-        
-        FILE * fpoutput = fopen(argv[4], "wb");
-		
-        int size = obs.size(); 
-        
-        fwrite(&size, sizeof(int), 1, fpoutput);
-        
-        Observation::iterator itr;
-        
-        for ( itr = obs.begin(); itr < obs.end(); ++itr ) {
-            
-            int val = *itr; 
-            
-            fwrite(&val, sizeof(int), 1, fpoutput);
-            
+        int32_t size = static_cast<int32_t>(obs.size());
+        std::fwrite(&size, sizeof(int32_t), 1, fpoutput);
+        for (Symbol sym : obs) {
+            int32_t val = static_cast<int32_t>(sym);
+            std::fwrite(&val, sizeof(int32_t), 1, fpoutput);
         }
-        
-    }
-        
-        else if (calltype ==3) {
- 
-            hmm = new DHMM(1,1); 
-            
-            hmm->Load(argv[2]);	
-            
-            FILE * fpinput;
-            
-            fpinput = fopen(argv[3], "rb");
-            
-            int seqlength; 
-            
-            fread(&seqlength, sizeof(int), 1, fpinput);
-            
-            unsigned int * pint = new unsigned int[seqlength]; 
-            
-            fread(pint, sizeof(unsigned int), seqlength, fpinput);
-            
-            vector<unsigned int> vec; 
-            
-            vec.assign(pint, pint + seqlength);
-            
-            delete [] pint; 
-            
-            fclose(fpinput);
-            
-            //typedef vector<Symbol> Observation;
-            
-            //or should be log prob? 
-            double prob = hmm->GetObservationSequenceProbability(vec);
-             
-            FILE * fpoutput = fopen(argv[4], "wb");
+        std::fclose(fpoutput);
+    } else if (calltype == 2) {
+        hmm = new DHMM(1, 1);
+        hmm->Load(argv[2]);
 
-            fwrite(&prob, sizeof(double), 1, fpoutput);
-             
-			fclose(fpoutput); 
-		
-	}
-	
-	
-	//calls to compare probability of different states
-	
-	
-	delete hmm; 
-	
-	
-	
+        FILE* fpinput = std::fopen(argv[3], "rb");
+        if (!fpinput) {
+            std::cerr << "hmm: failed to open input file: " << argv[3] << "\n";
+            delete hmm;
+            return 1;
+        }
+
+        int32_t seqlength = 0;
+        if (std::fread(&seqlength, sizeof(int32_t), 1, fpinput) != 1 || seqlength < 0) {
+            std::fclose(fpinput);
+            delete hmm;
+            return 1;
+        }
+        std::vector<uint32_t> raw(static_cast<size_t>(seqlength), 0u);
+        if (seqlength > 0) {
+            std::fread(raw.data(), sizeof(uint32_t), static_cast<size_t>(seqlength), fpinput);
+        }
+        std::fclose(fpinput);
+
+        Observation vec(raw.begin(), raw.end());
+        Observation obs = hmm->GetProbableStateSequence(vec);
+
+        FILE* fpoutput = std::fopen(argv[4], "wb");
+        if (!fpoutput) {
+            std::cerr << "hmm: failed to open output file: " << argv[4] << "\n";
+            delete hmm;
+            return 1;
+        }
+
+        int32_t size = static_cast<int32_t>(obs.size());
+        std::fwrite(&size, sizeof(int32_t), 1, fpoutput);
+        for (Symbol sym : obs) {
+            int32_t val = static_cast<int32_t>(sym);
+            std::fwrite(&val, sizeof(int32_t), 1, fpoutput);
+        }
+        std::fclose(fpoutput);
+    } else if (calltype == 3) {
+        hmm = new DHMM(1, 1);
+        hmm->Load(argv[2]);
+
+        FILE* fpinput = std::fopen(argv[3], "rb");
+        if (!fpinput) {
+            std::cerr << "hmm: failed to open input file: " << argv[3] << "\n";
+            delete hmm;
+            return 1;
+        }
+
+        int32_t seqlength = 0;
+        if (std::fread(&seqlength, sizeof(int32_t), 1, fpinput) != 1 || seqlength < 0) {
+            std::fclose(fpinput);
+            delete hmm;
+            return 1;
+        }
+        std::vector<uint32_t> raw(static_cast<size_t>(seqlength), 0u);
+        if (seqlength > 0) {
+            std::fread(raw.data(), sizeof(uint32_t), static_cast<size_t>(seqlength), fpinput);
+        }
+        std::fclose(fpinput);
+
+        Observation vec(raw.begin(), raw.end());
+        double prob = hmm->GetObservationSequenceProbability(vec);
+
+        FILE* fpoutput = std::fopen(argv[4], "wb");
+        if (!fpoutput) {
+            std::cerr << "hmm: failed to open output file: " << argv[4] << "\n";
+            delete hmm;
+            return 1;
+        }
+        std::fwrite(&prob, sizeof(double), 1, fpoutput);
+        std::fclose(fpoutput);
+    }
+
+    delete hmm;
     return 0;
 }

@@ -1,0 +1,11 @@
+(
+	name: "SCMIR2",
+	summary: "Cross-platform SuperCollider Music Information Retrieval (SCMIR) library for audio content analysis and machine learning",
+	author: "Nick Collins (SCMIR), SCMIR2 contributors",
+	version: "2.0.0",
+	schelp: "SCMIR",
+	license: "GPL-3.0-or-later",
+	copyright: "Copyright (C) 2010-2025 Nick Collins; 2026 SCMIR2 contributors",
+	ext_dependency: "sc3-plugins (SCMIRUGens)",
+	url: "https://github.com/fmiramar/SCMIR2"
+)

@@ -29,8 +29,34 @@ inline double sigmoid (double val) {
 /*
 Initialise the network
 */
+FeedForwardNetwork::~FeedForwardNetwork()
+{
+	clear();
+}
+
+void FeedForwardNetwork::clear()
+{
+	if (weightsH) {
+		for (int i = 0; i < nHidden; ++i) delete[] weightsH[i];
+		delete[] weightsH;
+		weightsH = nullptr;
+	}
+	if (weightsO) {
+		for (int i = 0; i < nOut; ++i) delete[] weightsO[i];
+		delete[] weightsO;
+		weightsO = nullptr;
+	}
+	delete[] biasH; biasH = nullptr;
+	delete[] outputH; outputH = nullptr;
+	delete[] dh; dh = nullptr;
+	delete[] biasO; biasO = nullptr;
+	delete[] outputO; outputO = nullptr;
+	delete[] dk; dk = nullptr;
+}
+
 void FeedForwardNetwork::init(int nIn, int nHidden, int nOut, double learningRate, double initWeight)
 {
+	clear();
 	this->nIn = nIn;
 	this->nHidden = nHidden;
 	this->nOut = nOut;
@@ -168,9 +194,12 @@ void FeedForwardNetwork::train(double** inputs, double** targets, int numTrainin
 			}
 		}
 		error = errorTotal;
-		cout << "Epoch: " << epoch << ",  Error: " << errorTotal << endl;
+		if ((epoch % 100 == 0) || (epoch + 1 >= maxEpochs) || (error < errorTarget)) {
+			cout << "Epoch: " << epoch << ",  Error: " << errorTotal << '\n';
+		}
 		epoch++;
 		if ((epoch >= maxEpochs) || (error < errorTarget)) {
+			cout << flush;
 			break;
 		}
 	}

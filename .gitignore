@@ -1,0 +1,18 @@
+# Build directories
+Source/build/
+Source/build-*/
+build/
+cmake-build-*/
+
+# OS / Editor metadata
+.DS_Store
+Thumbs.db
+*~
+*.swp
+
+# Compiler intermediates
+*.o
+*.obj
+*.pdb
+*.ilk
+*.exp

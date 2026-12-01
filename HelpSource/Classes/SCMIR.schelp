@@ -16,7 +16,13 @@ examples::
 
 code::
 
-SCMIR.setTempDir("/Users/nickcollins/Desktop/SCMIRTest");
+// Cross-platform Desktop/SCMIR folder (works on macOS, Linux, and Windows; creates the folder if needed)
+~scmirDir = Platform.userHomeDir +/+ "Desktop" +/+ "SCMIR";
+File.mkdir(~scmirDir);
+SCMIR.setTempDir(~scmirDir);
+
+// Or use the built-in shortcut (creates Desktop/SCMIR automatically and returns its path):
+SCMIR.setTempDir(SCMIR.desktopDir);
 
 SCMIR.tempdir
 
@@ -25,6 +31,8 @@ SCMIR.setTempDir(nil);
 
 SCMIR.tempdir
 
+// Bundled CC0 example audio files (ready to run out of the box):
+SCMIR.exampleAudioDir;
 
 SCMIR.setFrameHop(512);  //default is 1024. Only these two numbers allowed for now. Note that changing this affects all open and to be loaded SCMIRAudioFiles; it may invalidate settings. It should only be used on a per complete project basis
 

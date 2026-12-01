@@ -72,6 +72,21 @@ SCMIR {
 		^(PathName(SCMIR.filenameSymbol.asString).pathOnly +/+ "..")
 	}
 
+	// Cross-platform Desktop/SCMIR folder for saving analysis files & examples (creates folder if absent)
+	*desktopDir { |subdir|
+		var base = Platform.userHomeDir +/+ "Desktop" +/+ "SCMIR";
+		var target = if(subdir.notNil, { base +/+ subdir.asString }, { base });
+		if(File.exists(target).not) {
+			File.mkdir(target);
+		};
+		^target
+	}
+
+	// Path to bundled CC0 example audio files
+	*exampleAudioDir {
+		^(SCMIR.repoRoot +/+ "examples" +/+ "audio")
+	}
+
 	*numcpus {
 		if(numcpus.isNil) {
 			numcpus = Platform.case(

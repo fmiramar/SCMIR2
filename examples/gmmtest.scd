@@ -1,5 +1,5 @@
 
-e = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[Loudness],[SpecCentroid],[SpecPcile, 0.95],[SpecPcile, 0.8],[SpecFlatness],[FFTSpread],[FFTSlope]]);
+e = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "texture_aba.wav", [[Loudness],[SpecCentroid],[SpecPcile, 0.95],[SpecPcile, 0.8],[SpecFlatness],[FFTSpread],[FFTSlope]]);
 
 e.extractFeatures()
 

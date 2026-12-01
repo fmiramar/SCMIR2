@@ -38,7 +38,7 @@ a.test(Array.fill(10,{Array.rand(10,0.0,1.0)})).collect{|val| val[0]}
 //may need to keep an eye on learning rate and topological spread 
 
 
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[MFCC, 13], [Chromagram, 12]]);
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "melody_synth.wav", [[MFCC, 13], [Chromagram, 12]]);
 
 {f.extractFeatures();}.fork; //wait for me to finish
 

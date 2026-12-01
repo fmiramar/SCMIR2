@@ -1,8 +1,8 @@
 //testing batch extraction in parallel
 
 (
-//wavs
-~filenames = PathName("/data/audio/mirdata/EDM/Dance Decade later 1990s/").entries.collect{|p| p.fullPath};
+//wavs (uses bundled CC0 example audio files; replace with your own folder if desired)
+~filenames = PathName(SCMIR.exampleAudioDir).entries.select{|p| p.extension == "wav"}.collect{|p| p.fullPath};
 
 //MP3s
 //~filenames = ["Radiohead","Kirsty MacColl"].collect{|name|  PathName("/data/audio/mirdata/careercomparison/"++name++"/").entries.collect{|album| album.entries.collect{|p| p.fullPath}}.flatten; }.flatten;
@@ -39,7 +39,7 @@ SCMIR.batchExtractParallel(~filenames,[[MFCC, 13], [Chromagram, 12]],false, fals
 ~normmode = 0; //max-min normalisation
 
 //wavs
-~filenames = PathName("/data/audio/mirdata/EDM/Dance Decade later 1990s/").entries.collect{|p| p.fullPath};
+~filenames = PathName(SCMIR.exampleAudioDir).entries.select{|p| p.extension == "wav"}.collect{|p| p.fullPath};
 
 SCMIR.findGlobalFeatureNormsParallel(~filenames,[[MFCC, 13], [Chromagram, 12]],~normmode);
 
@@ -62,7 +62,7 @@ SCMIR.globalfeaturenorms
 ~normmode = 0; //max-min normalisation
 
 //wavs
-~filenames = PathName("/data/audio/mirdata/EDM/Dance Decade later 1990s/").entries.collect{|p| p.fullPath};
+~filenames = PathName(SCMIR.exampleAudioDir).entries.select{|p| p.extension == "wav"}.collect{|p| p.fullPath};
 
 /*	*batchExtractParallel {|filenames, features, normalize=true, useglobalnormalization=false,normalizationmode=0, whichchannel, segmentations, oncompletion|*/
 

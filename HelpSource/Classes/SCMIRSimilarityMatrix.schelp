@@ -99,7 +99,7 @@ m.matrix.postcs
 
 
 (
-~files = ["/data/audio/mirdata/pixiesivebeentired.wav","/data/audio/mirdata/Yellow Submarine.wav"]; 
+~files = [SCMIR.exampleAudioDir +/+ "perc_loop.wav", SCMIR.exampleAudioDir +/+ "melody_synth.wav"]; 
 
 ~audio = ~files.collect{|filename,i|	 
 	
@@ -169,7 +169,7 @@ m.plot(100,path:d)
 
 
 //check that post reduction also works on larger scale
-e = SCMIRAudioFile("/Applications/SuperCollider/SuperCollider3.4/sounds/a11wlk01.wav", [[MFCC, 13], [Chromagram, 12]]);
+e = SCMIRAudioFile(Platform.resourceDir +/+ "sounds/a11wlk01.wav", [[MFCC, 13], [Chromagram, 12]]);
 
 e.extractFeatures();
 

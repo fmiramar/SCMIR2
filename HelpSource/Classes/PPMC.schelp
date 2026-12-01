@@ -100,10 +100,10 @@ p.train(a)
 
 p.trie.postcs
 
-p.save("/Users/nickcollins/Desktop/testme.scmirz")
+p.save(SCMIR.desktopDir +/+ "testme.scmirZ")
 
 p = PPMC(5); 
-p.load("/Users/nickcollins/Desktop/testme.scmirz")
+p.load(SCMIR.desktopDir +/+ "testme.scmirZ")
 
 
 
@@ -119,7 +119,7 @@ m.train(a)
 m.trie.postcs
 
 (
-w = SCMIRZArchive.write("/Users/nickcollins/Desktop/testppmc.scmirZ");      
+w = SCMIRZArchive.write(SCMIR.desktopDir +/+ "testppmc.scmirZ");      
 		 
 m.saveDictionary(w,m.trie,0);
 
@@ -128,7 +128,7 @@ w.writeClose;
 
 
 (
-r = SCMIRZArchive.read("/Users/nickcollins/Desktop/testppmc.scmirZ");      
+r = SCMIRZArchive.read(SCMIR.desktopDir +/+ "testppmc.scmirZ");      
       		 
 d= m.loadDictionary(r,0);
 

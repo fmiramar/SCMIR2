@@ -1,9 +1,11 @@
-//classify voice vs solo piano (but could be anything else)
+//classify percussive vs melodic/tonal sounds (substitute your own files if desired)
 
 (
 ~filenames = [
-	"/data/teachingmaterials/electronicmusic/samplingandcopyright/plunderphonics/69:96/27. case of death pt1.mp3",
-"/data/teachingmaterials/electronicmusic/samplingandcopyright/plunderphonics/69:96/29. case of death pt.2.mp3",	"/data/audio/classical/improv/improv1.wav","/data/audio/classical/improv/20150227_Graphical_Score_2.wav"
+	SCMIR.exampleAudioDir +/+ "drum_kick.wav",
+	SCMIR.exampleAudioDir +/+ "perc_loop.wav",
+	SCMIR.exampleAudioDir +/+ "melody_synth.wav",
+	SCMIR.exampleAudioDir +/+ "texture_aba.wav"
 ];
 
 ~class = [0,0,1,1];
@@ -152,9 +154,9 @@ a = l.run(8)
 //use SCMIR.saveArchive or save on the neural net or SCMIRLive object to save data for future recall
 
 //store for future use (assumes saved SynthDef as well, or at least will createSynthDef on reload before live use)
-l.save("/tmp/scmirlive1.scmirZ");
+l.save(SCMIR.desktopDir +/+ "scmirlive1.scmirZ");
 
-l.load("/tmp/scmirlive1.scmirZ");
+l.load(SCMIR.desktopDir +/+ "scmirlive1.scmirZ");
 
 
 

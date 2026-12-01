@@ -11,7 +11,7 @@ SCMIR.setFrameHop(512);
 (  
 var featurelist = [[MFCC, 10],[Loudness],[SpecCentroid],[SpecPcile, 0.95],[SpecPcile, 0.8],[SpecFlatness],[FFTCrest],[FFTCrest, 0, 2000], [FFTCrest, 2000, 10000],[FFTSpread],[FFTSlope],[SensoryDissonance],[Onsets,\rcomplex]];    
   
-var files = ["/data/audio/mirdata/pixiesivebeentired.wav","/data/audio/mirdata/Yellow Submarine.wav"];   
+var files = [SCMIR.exampleAudioDir +/+ "perc_loop.wav", SCMIR.exampleAudioDir +/+ "melody_synth.wav"];   
   
 var comparisonmatrix;   
 var audioanalysis;   
@@ -75,7 +75,7 @@ c[0][0].plot(2,2, path:d)	//show path on the similarity matrix plot
 (  
 var featurelist = [[MFCC, 10],[Loudness],[SpecCentroid],[SpecPcile, 0.95],[SpecPcile, 0.8],[SpecFlatness],[FFTCrest],[FFTCrest, 0, 2000], [FFTCrest, 2000, 10000],[FFTSpread],[FFTSlope],[SensoryDissonance],[Onsets,\rcomplex]];     
   
-var files = ["/data/audio/mirdata/pixiesivebeentired.wav","/data/audio/mirdata/Yellow Submarine.wav","/data/audio/mirdata/synthpopexclude/buggles/10 Technopop.wav"];    
+var files = [SCMIR.exampleAudioDir +/+ "perc_loop.wav", SCMIR.exampleAudioDir +/+ "melody_synth.wav", SCMIR.exampleAudioDir +/+ "texture_aba.wav"];    
   
 var comparisonmatrix;    
 var audioanalysis;    

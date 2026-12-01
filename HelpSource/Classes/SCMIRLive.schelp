@@ -39,18 +39,17 @@ l.synth
 l.removeResponder
 
 
-//store for future use (assumes saved SynthDef as well, or at least will createSynthDef on reload before live use
-l.save("/tmp/scmirlive1.scmirZ"); 
+//store for future use (assumes saved SynthDef as well, or at least will createSynthDef on reload before live use)
+l.save(SCMIR.desktopDir +/+ "scmirlive1.scmirZ"); 
 
-l.load("/tmp/scmirlive1.scmirZ"); 
+l.load(SCMIR.desktopDir +/+ "scmirlive1.scmirZ"); 
 
-l.createSynthDef.add //make a new SynthDef: required for safety after load to 
-avoid repeated names over multiple sessions
+l.createSynthDef.add //make a new SynthDef: required for safety after load to avoid repeated names over multiple sessions
 
 a = l.run(8)
 
 //short cut creation 
-l = SCMIRLive.newFromFile("/tmp/scmirlive1.scmirZ"); 
+l = SCMIRLive.newFromFile(SCMIR.desktopDir +/+ "scmirlive1.scmirZ"); 
 
 
 
@@ -59,7 +58,7 @@ l = SCMIRLive.newFromFile("/tmp/scmirlive1.scmirZ");
 
 //calculate global norms
 (
-~files = [Platform.resourceDir +/+ "sounds/a11wlk01.wav", "/data/audio/mirdata/pixiesivebeentired.wav","/data/audio/mirdata/Yellow Submarine.wav"]; 
+~files = [Platform.resourceDir +/+ "sounds/a11wlk01.wav", SCMIR.exampleAudioDir +/+ "perc_loop.wav", SCMIR.exampleAudioDir +/+ "melody_synth.wav"]; 
 ~featureinfo= [[MFCC,13],[Chromagram,12]]; 
 
 {SCMIR.findGlobalFeatureNorms(~files,~featureinfo); }.fork

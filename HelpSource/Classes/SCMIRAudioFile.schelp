@@ -35,9 +35,9 @@ e.extractFeatures()
 
 {e.extractFeatures()}.fork //wrapped in fork gives posted feedback as it goes; won't block main thread
 
-e.save("/Users/nickcollins/Desktop/a11wlk01.scmirZ")	//save .scmirZ files using ZArchive; binary storage of feature data and other instance variables
+e.save(SCMIR.desktopDir +/+ "a11wlk01.scmirZ")	//save .scmirZ files into Desktop/SCMIR (created automatically on macOS/Linux/Windows)
 
-e.load("/Users/nickcollins/Desktop/a11wlk01.scmirZ")
+e.load(SCMIR.desktopDir +/+ "a11wlk01.scmirZ")
 //if no filenames are provided, will be placed in temp directory
 
 e.featuredata
@@ -61,12 +61,12 @@ e.plotSelfSimilarity(1,4); //unit = 1, stretch = 4, params as above
 
 
 //if already saved .scmirZ file, create directly from it. 
-e = SCMIRAudioFile.newFromZ("/Users/nickcollins/Desktop/a11wlk01.scmirZ") //Z archive will have stored original location of audio file; if moved in meantime, may need to update instance variable data, or just start anew
+e = SCMIRAudioFile.newFromZ(SCMIR.desktopDir +/+ "a11wlk01.scmirZ") //Z archive will have stored original location of audio file; if moved in meantime, may need to update instance variable data, or just start anew
 
 
 
-//a bigger file (substitute your own)
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[MFCC, 13], [Chromagram, 12]]);
+//another bundled CC0 audio file (substitute your own if desired)
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "melody_synth.wav", [[MFCC, 13], [Chromagram, 12]]);
 
 f.extractFeatures(); //wait for me to finish
 
@@ -109,7 +109,7 @@ l //l is a list of section boundaries
 
 
 //predominant f0, hasFreq, and 4 chroma (activity in minor third regions of the octave)
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[Tartini],[Chromagram, 4]]);
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "melody_synth.wav", [[Tartini],[Chromagram, 4]]);
 
 f.extractFeatures(); //wait for me to finish
 
@@ -169,7 +169,7 @@ e.plotSelfSimilarity(1,3); //one pixel is one similarity unit, can be stretched 
 
 //test beat extraction: 
 
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[MFCC, 13], [Chromagram, 12]]);
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "perc_loop.wav", [[MFCC, 13], [Chromagram, 12]]);
 
 f.extractBeats(); //wait for me to finish
 
@@ -189,7 +189,7 @@ a = f.beatdata
 
 //test beatwise feature accumulation
 
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[MFCC, 13], [Chromagram, 12]]);
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "perc_loop.wav", [[MFCC, 13], [Chromagram, 12]]);
 
 (
 	f.extractFeatures(); 
@@ -230,7 +230,7 @@ l
 //test of onset detection
 
 
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[MFCC, 13], [Chromagram, 12]]);
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "perc_loop.wav", [[MFCC, 13], [Chromagram, 12]]);
 //f = SCMIRAudioFile(Platform.resourceDir +/+ "sounds/a11wlk01.wav", [[MFCC, 13], [Chromagram, 12]]);
 
 (
@@ -262,7 +262,7 @@ l
 
 
 //raw onset detection function as feature
-f = SCMIRAudioFile("/data/audio/mirdata/pixiesivebeentired.wav", [[Onsets,\rcomplex]]);
+f = SCMIRAudioFile(SCMIR.exampleAudioDir +/+ "perc_loop.wav", [[Onsets,\rcomplex]]);
 
 f.extractFeatures(); 
 
@@ -300,9 +300,9 @@ f.featuredata.plot
 
 //or via pathMatch, e.g. "sounds/*.aiff".pathMatch
 
-SCMIR.setTempDir("/Users/nickcollins/Desktop/SCMIRTest") //all saved files will go here
+SCMIR.setTempDir(SCMIR.desktopDir) //all saved files will go into Desktop/SCMIR (cross-platform)
 
-~files = [Platform.resourceDir +/+"sounds/a11wlk01.wav", "/data/audio/mirdata/pixiesivebeentired.wav"]; 
+~files = [Platform.resourceDir +/+ "sounds/a11wlk01.wav", SCMIR.exampleAudioDir +/+ "perc_loop.wav"]; 
 
 //batch process; within Routine to get progress feedback as it calculates (would be slightly faster without, but calculation beachball locking sclang may seem alarming)
 (	
@@ -315,14 +315,14 @@ e = SCMIRAudioFile(filename, [[Loudness]]);
 	
 e.extractFeatures();
 
-e.save("/Users/nickcollins/Desktop/SCMIRTest/"++(filename.splitext[0].basename++".scmirZ"));
+e.save(SCMIR.desktopDir +/+ (filename.splitext[0].basename ++ ".scmirZ"));
 		
 }
 }.fork;
 )
 
 
-a= ~files.collect{|filename| SCMIRAudioFile.newFromZ("/Users/nickcollins/Desktop/SCMIRTest/"++(filename.splitext[0].basename)++".scmirZ")}
+a= ~files.collect{|filename| SCMIRAudioFile.newFromZ(SCMIR.desktopDir +/+ (filename.splitext[0].basename ++ ".scmirZ"))}
 
 a[0].numframes
 a[1].numframes
@@ -336,7 +336,7 @@ a[1].numframes
 
 //first run 
 (
-~files = [Platform.resourceDir +/+ "sounds/a11wlk01.wav", "/data/audio/mirdata/pixiesivebeentired.wav","/data/audio/mirdata/Yellow Submarine.wav"]; 
+~files = [Platform.resourceDir +/+ "sounds/a11wlk01.wav", SCMIR.exampleAudioDir +/+ "perc_loop.wav", SCMIR.exampleAudioDir +/+ "melody_synth.wav"]; 
 ~featureinfo= [[MFCC,13],[Chromagram,12]]; 
 
 {SCMIR.findGlobalFeatureNorms(~files,~featureinfo); }.fork
@@ -349,10 +349,10 @@ SCMIR.globalfeaturenorms //in this case, will be minimums in first array, maximu
 
 //you can save this file for later reuse (assumes exactly same featureinfo settings, which is up to you to check)
 
-SCMIR.saveGlobalFeatureNorms("/Users/nickcollins/Desktop/testglobfeat.scmirZ"); 
+SCMIR.saveGlobalFeatureNorms(SCMIR.desktopDir +/+ "testglobfeat.scmirZ"); 
 
 //recall
-SCMIR.loadGlobalFeatureNorms("/Users/nickcollins/Desktop/testglobfeat.scmirZ"); 
+SCMIR.loadGlobalFeatureNorms(SCMIR.desktopDir +/+ "testglobfeat.scmirZ"); 
 
 
 

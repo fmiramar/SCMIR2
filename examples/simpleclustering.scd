@@ -1,36 +1,11 @@
 (
-~filenames =
-[
-"/data/audio/percussion/linndrum/cabasa.wav",
-"/data/audio/percussion/linndrum/chh.wav",
-"/data/audio/percussion/linndrum/chhl.wav",
-"/data/audio/percussion/linndrum/chhs.wav",
-"/data/audio/percussion/linndrum/clap.wav",
-"/data/audio/percussion/linndrum/conga.wav",
-"/data/audio/percussion/linndrum/congah.wav",
-"/data/audio/percussion/linndrum/congahh.wav",
-"/data/audio/percussion/linndrum/congal.wav",
-"/data/audio/percussion/linndrum/congall.wav",
-"/data/audio/percussion/linndrum/congalll.wav",
-"/data/audio/percussion/linndrum/cowb.wav",
-"/data/audio/percussion/linndrum/crash.wav",
-"/data/audio/percussion/linndrum/kick.wav",
-"/data/audio/percussion/linndrum/kickme.wav",
-"/data/audio/percussion/linndrum/ohh.wav",
-"/data/audio/percussion/linndrum/reallinn.wav",
-"/data/audio/percussion/linndrum/ride.wav",
-"/data/audio/percussion/linndrum/sd.wav",
-"/data/audio/percussion/linndrum/sdh.wav",
-"/data/audio/percussion/linndrum/sdl.wav",
-"/data/audio/percussion/linndrum/sst.wav",
-"/data/audio/percussion/linndrum/ssth.wav",
-"/data/audio/percussion/linndrum/sstl.wav",
-"/data/audio/percussion/linndrum/tamb.wav",
-"/data/audio/percussion/linndrum/tom.wav",
-"/data/audio/percussion/linndrum/tomh.wav",
-"/data/audio/percussion/linndrum/tomhh.wav",
-"/data/audio/percussion/linndrum/toml.wav",
-"/data/audio/percussion/linndrum/tomll.wav"
+~filenames = [
+	SCMIR.exampleAudioDir +/+ "drum_kick.wav",
+	SCMIR.exampleAudioDir +/+ "drum_snare.wav",
+	SCMIR.exampleAudioDir +/+ "drum_hihat.wav",
+	SCMIR.exampleAudioDir +/+ "perc_loop.wav",
+	SCMIR.exampleAudioDir +/+ "melody_synth.wav",
+	SCMIR.exampleAudioDir +/+ "texture_aba.wav"
 ];
 
 //could add \Transient if have WT_Transient UGen from Wavelets
@@ -44,7 +19,7 @@
 {
 SCMIR.findGlobalFeatureNorms(~filenames,~features);
 
-SCMIR.saveGlobalFeatureNorms("/Users/nickcollins/Desktop/clusterdemonormalization.scmirZ");
+SCMIR.saveGlobalFeatureNorms(SCMIR.desktopDir +/+ "clusterdemonormalization.scmirZ");
 }.fork;
 )
 
@@ -53,7 +28,7 @@ SCMIR.globalfeaturenorms.postcs
 
 
 (
-SCMIR.loadGlobalFeatureNorms("/Users/nickcollins/Desktop/clusterdemonormalization.scmirZ");
+SCMIR.loadGlobalFeatureNorms(SCMIR.desktopDir +/+ "clusterdemonormalization.scmirZ");
 
 {
 	~featuredata = ~filenames.collect{|filename|

@@ -41,7 +41,7 @@ All original `SCMIR*` SuperCollider class and method names (`SCMIR`, `SCMIRAudio
 
 ### Option 2: Install via SuperCollider Quarks or `git clone`
 ```supercollider
-Quarks.install("https://github.com/<your-org-or-user>/SCMIR2");
+Quarks.install("https://github.com/fmiramar/SCMIR2");
 thisProcess.recompile;
 ```
 - **macOS:** Universal (`arm64` + `x86_64`) executables are pre-bundled in `scmirexec/macos/`.
